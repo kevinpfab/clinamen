@@ -10,6 +10,12 @@ uniform float uPixelAngle;
 const float WATER_DEPTH = 0.66;
 const float HULL_RADIUS = 0.835;
 const float HULL_DEPTH = 0.190;
+// The sun as a swimmer sees it, bent toward the vertical.
+const vec3 BENT_SUN = vec3(
+  SUN_DIRECTION.x / 1.333,
+  sqrt(1.0 - dot(SUN_DIRECTION.xz, SUN_DIRECTION.xz) / (1.333 * 1.333)),
+  SUN_DIRECTION.z / 1.333
+);
 
 vec2 waveUv(vec2 p) {
   return clamp((p - uSimWorld.xy) / uSimWorld.zw, 0.001, 0.999);
@@ -36,14 +42,13 @@ vec2 surfaceTilt(vec2 p, vec4 bowl) {
   return tilt / (1.0 + length(tilt) * 1.1);
 }
 
-// Sunlight on the floor: gated by the room and the bowls where it entered the
-// water, then gathered into threads by the ripples it entered through.
+// Sunlight on the floor: gated by the bowls where it entered the water, then
+// gathered into threads by the ripples it entered through.
 float sunUnderwater(vec2 entry) {
   float still = min(rippleA(entry).b, rippleB(entry).b);
   float threads = 0.40 + 0.98 * still / (1.0 + still * 0.22);
   float moving = texture2D(uWaveDerivedMap, waveUv(entry)).z;
-  float gate = sunGate(vec3(entry.x, 0.0, entry.y) * uRoomScale);
-  return gate * sunPastBowls(entry, 0.050 + SUN_SOFTNESS) * (threads + moving * 0.55);
+  return sunPastBowls(entry, 0.050 + SUN_SOFTNESS) * (threads + moving * 0.55);
 }
 
 float skyPastBowl(vec2 p) {
@@ -73,10 +78,11 @@ vec3 underwaterRadiance(vec3 p, vec3 ray, vec4 bowl) {
   float onHull = step(0.0, inside) * step(0.0, toHull) * step(toHull, t) * bowl.w;
 
   vec3 q = p + ray * t;
-  float slant = 1.0 / 1.333;
-  vec3 sunward = normalize(vec3(SUN_DIRECTION.x * slant, sqrt(1.0 - dot(SUN_DIRECTION.xz, SUN_DIRECTION.xz) * slant * slant), SUN_DIRECTION.z * slant));
-  vec2 entry = q.xz + sunward.xz / sunward.y * (-q.y);
-  float sun = sunUnderwater(entry);
+  vec2 entry = q.xz - BENT_SUN.xz / BENT_SUN.y * q.y;
+  vec3 h = p + ray * toHull;
+  // Only one of the two surfaces is seen, so the windows are asked only once.
+  float gate = sunGate(mix(vec3(entry.x, 0.0, entry.y), h, onHull) * uRoomScale);
+  float sun = gate * sunUnderwater(entry);
   float sky = skyPastBowl(q.xz);
 
   // A pale liner of small glazed tiles; the grout is what makes the bending of
@@ -92,7 +98,7 @@ vec3 underwaterRadiance(vec3 p, vec3 ray, vec4 bowl) {
 
   float corner = 0.72 + 0.28 * smoothstep(0.0, 0.55, radius - length(q.xz) + onWall * (q.y + WATER_DEPTH));
   vec3 wallNormal = vec3(-q.x, 0.0, -q.z) / radius;
-  float facing = mix(SUN_DIRECTION.y, max(dot(wallNormal, sunward), 0.0), onWall);
+  float facing = mix(SUN_DIRECTION.y, max(dot(wallNormal, BENT_SUN), 0.0), onWall);
   vec3 light = SUN_IRRADIANCE * facing * 0.95 * sun + SKY_IRRADIANCE * mix(0.92, 0.55, onWall) * sky * corner;
   vec3 floorLight = lambert(liner, light);
 
@@ -101,9 +107,8 @@ vec3 underwaterRadiance(vec3 p, vec3 ray, vec4 bowl) {
   vec3 body = LINER_ALBEDO * (SUN_IRRADIANCE * SUN_DIRECTION.y * 0.030 + SKY_IRRADIANCE * 0.034);
   vec3 through = floorLight * lightPath * exp(-ABSORPTION * t) + body * (1.0 - exp(-t * vec3(0.8, 0.8, 0.8)));
 
-  vec3 h = p + ray * toHull;
   vec3 hullNormal = normalize((h - center) * squash * squash);
-  float hullSun = max(dot(hullNormal, sunward), 0.0) * sunGate(h * uRoomScale);
+  float hullSun = max(dot(hullNormal, BENT_SUN), 0.0) * gate;
   vec3 bounce = LINER_ALBEDO * (SUN_IRRADIANCE * SUN_DIRECTION.y * 0.42 + SKY_IRRADIANCE * 0.45);
   vec3 hull = lambert(vec3(0.86, 0.84, 0.79), SUN_IRRADIANCE * hullSun + bounce + SKY_IRRADIANCE * 0.18)
     * exp(-ABSORPTION * (toHull - h.y));
@@ -115,19 +120,20 @@ vec3 waterRadiance(vec3 p) {
   vec4 bowl = nearestBowl(p.xz);
   vec2 tilt = surfaceTilt(p.xz, bowl);
   vec3 normal = normalize(vec3(tilt.x, 1.0, tilt.y));
-  vec3 view = normalize(p - cameraPosition);
+  vec3 toSurface = p - cameraPosition;
+  float range = length(toSurface);
+  vec3 view = toSurface / range;
   float facing = max(-dot(view, normal), 0.02);
   float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
 
   vec3 mirrored = reflect(view, normal);
   mirrored = normalize(vec3(mirrored.x, max(abs(mirrored.y), 0.02), mirrored.z));
-  float range = length(p - cameraPosition);
   vec3 room = roomRadiance(p * uRoomScale, mirrored, uPixelAngle * 2.0 + range * 0.00006) * uSceneDim;
   vec4 screen = uReflectionMatrix * vec4(p.x + tilt.x * 0.55, 0.0, p.z + tilt.y * 0.55, 1.0);
   vec4 bowls = texture2D(uReflectionMap, screen.xy / screen.w);
   vec3 reflected = room * (1.0 - bowls.a) + bowls.rgb;
 
-  float glint = pow(max(dot(mirrored, SUN_DIRECTION), 0.0), 1400.0) * sunGate(p * uRoomScale) * step(SUN_SOFTNESS, 0.1);
+  float glint = pow(max(dot(mirrored, SUN_DIRECTION), 0.0), 1400.0) * sunGate(p * uRoomScale);
   reflected = reflected + SUN_IRRADIANCE * glint * 60.0 * uSceneDim * (1.0 - bowls.a);
 
   vec3 bent = refract(view, normal, 0.75);

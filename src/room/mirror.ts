@@ -20,6 +20,8 @@ export function createMirror() {
   const target = new THREE.WebGLRenderTarget(1, 1, {
     type: THREE.HalfFloatType,
     samples: isMobilePerformanceTarget ? 0 : 4,
+    // Only the picture is read back.
+    resolveDepthBuffer: false,
   });
   target.texture.name = "Room bowl reflections";
   const matrix = new THREE.Matrix4();

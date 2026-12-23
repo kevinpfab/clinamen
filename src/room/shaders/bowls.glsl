@@ -12,18 +12,16 @@ vec4 nearestBowl(vec2 p) {
 
 // Horizontal distance from the rim of a bowl to a ray leaving p for the sun,
 // over the stretch where the ray is still lower than the rim.
-float rayClearance(vec2 p, vec2 towardSun, float reach, vec4 bowl) {
+float rayClearance(vec2 p, float reach, vec4 bowl) {
   vec2 offset = bowl.xy - p;
-  float along = clamp(dot(offset, towardSun), 0.0, reach);
-  return mix(9.0, length(offset - towardSun * along) - bowl.z * 0.985, bowl.w);
+  float along = clamp(dot(offset, SUN_HEADING), 0.0, reach);
+  return mix(9.0, length(offset - SUN_HEADING * along) - bowl.z * 0.985, bowl.w);
 }
 
 // Sunlight reaching a point on the water's surface past the floating bowls.
 float sunPastBowls(vec2 p, float softness) {
-  float slant = length(SUN_DIRECTION.xz) / SUN_DIRECTION.y;
-  vec2 towardSun = normalize(SUN_DIRECTION.xz + vec2(0.00001, 0.0));
-  float reach = 0.17 * slant;
-  float near = rayClearance(p, towardSun, reach, nearestBowl(p));
-  float far = rayClearance(p, towardSun, reach, nearestBowl(p + towardSun * (reach + 0.12)));
+  float reach = 0.17 * SUN_SLANT;
+  float near = rayClearance(p, reach, nearestBowl(p));
+  float far = rayClearance(p, reach, nearestBowl(p + SUN_HEADING * (reach + 0.12)));
   return smoothstep(-softness, softness, min(near, far));
 }

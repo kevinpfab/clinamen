@@ -64,8 +64,12 @@ float bowlSun = sunOnBowl(vBowlPoint, vBowlBody.xyz, vBowlBody.w, vBowlForm.x);
 ${sunlitLights}`);
     // Diffuse skylight is analytic, so the environment map only has to supply
     // what the glaze reflects.
-    fragment = replaceOnce(fragment, "#include <lights_fragment_maps>", `#include <lights_fragment_maps>
-iblIrradiance = vec3(0.0);
+    const glazeReflections = replaceOnce(
+      THREE.ShaderChunk.lights_fragment_maps,
+      "iblIrradiance += getIBLIrradiance( geometryNormal );",
+      "",
+    );
+    fragment = replaceOnce(fragment, "#include <lights_fragment_maps>", `${glazeReflections}
 irradiance = SKY_IRRADIANCE * (0.62 + 0.38 * bowlNormal.y) * (1.0 - vBowlForm.y * 0.42) * uSceneDim
   + bounceOnBowl(vBowlPoint, vBowlBody.xyz, vBowlBody.w, vBowlForm.x, vBowlForm.y);
 float bowlOpening = (1.0 - vBowlForm.y * 0.5) * uSceneDim;

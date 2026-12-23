@@ -75,21 +75,28 @@ export function bakeRippleTile(size: number, raysPerTexel = 2): RippleTile {
   const sinX = waves.map((wave) =>
     Float32Array.from({ length: rays }, (_, i) => Math.sin((TAU * wave.kx * i) / rays)));
 
+  const slopesX = new Float64Array(rays);
+  const slopesY = new Float64Array(rays);
+
   for (let row = 0; row < rays; row += 1) {
     const v = row / rays;
-    const cosY = waves.map((wave) => Math.cos(TAU * wave.ky * v + wave.phase));
-    const sinY = waves.map((wave) => Math.sin(TAU * wave.ky * v + wave.phase));
+    slopesX.fill(0);
+    slopesY.fill(0);
+    waves.forEach(({ kx, ky, amplitude, phase }, w) => {
+      const cosY = Math.cos(TAU * ky * v + phase);
+      const sinY = Math.sin(TAU * ky * v + phase);
+      const cosXs = cosX[w];
+      const sinXs = sinX[w];
+      for (let column = 0; column < rays; column += 1) {
+        const slope = amplitude * TAU * (cosXs[column] * cosY - sinXs[column] * sinY);
+        slopesX[column] += slope * kx;
+        slopesY[column] += slope * ky;
+      }
+    });
 
     for (let column = 0; column < rays; column += 1) {
-      let slopeX = 0;
-      let slopeY = 0;
-      for (let w = 0; w < waveCount; w += 1) {
-        const cosine = cosX[w][column] * cosY[w] - sinX[w][column] * sinY[w];
-        const slope = waves[w].amplitude * TAU * cosine;
-        slopeX += slope * waves[w].kx;
-        slopeY += slope * waves[w].ky;
-      }
-
+      const slopeX = slopesX[column];
+      const slopeY = slopesY[column];
       if (row % raysPerTexel === 0 && column % raysPerTexel === 0) {
         const texel = ((row / raysPerTexel) * size + column / raysPerTexel) * 2;
         slopes[texel] = slopeX;

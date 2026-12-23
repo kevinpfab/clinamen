@@ -1,4 +1,4 @@
-// Shared by every surface in a room. Units: irradiance and radiance are linear
+// Shared by every surface in the hall. Units: irradiance and radiance are linear
 // and scene-referred; tone mapping happens last, in each surface's main().
 //
 // These files avoid branches and loops on purpose. It suits the GPU, and it
@@ -13,6 +13,11 @@ uniform float uSceneDim;
 uniform float uRoomScale;
 uniform sampler2D uNoiseMap;
 uniform sampler2D uRippleTile;
+
+// Which way the sun lies on plan, and how far its light travels across the
+// floor for every unit it falls.
+const vec2 SUN_HEADING = normalize(SUN_DIRECTION.xz);
+const float SUN_SLANT = length(SUN_DIRECTION.xz) / SUN_DIRECTION.y;
 
 float unit(float x) {
   return clamp(x, 0.0, 1.0);

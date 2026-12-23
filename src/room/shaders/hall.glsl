@@ -67,24 +67,3 @@ vec3 roomRadiance(vec3 ro, vec3 rd, float blur) {
   wall = mix(wall, vec3(0.52, 0.48, 0.42), reveal * 0.8);
   return mix(wall, roomSky(rd), onWindows * windowPanes(hit.zy, 0.006 + footprint));
 }
-
-vec3 deckAlbedo(vec2 p, float blur) {
-  // Long oak boards laid toward the far wall, each with its own tone.
-  float board = floor(p.x / 0.62);
-  float shift = noise4(vec2(board * 7.31, 3.0)).r * 9.0;
-  float plank = floor((p.y + shift * 3.0) / 7.0);
-  float tone = noise4(vec2(board * 5.17 + plank * 3.3, plank * 9.1)).g;
-  float grain = noise4(vec2(p.x * 9.0 + shift, p.y * 0.55)).b;
-  float fine = noise4(vec2(p.x * 26.0, p.y * 1.2 + shift)).a;
-  float joints = max(seam(p.x, 0.62, 0.008, blur), seam(p.y + shift * 3.0, 7.0, 0.008, blur));
-  vec3 oak = mix(vec3(0.42, 0.27, 0.145), vec3(0.60, 0.42, 0.255), tone * 0.65 + grain * 0.35);
-  return oak * (0.90 + fine * 0.18) * (1.0 - joints * 0.55);
-}
-
-// How far a ray travels before it leaves the room, measured on plan. Rays that
-// start outside look in through the near wall.
-float roomReach(vec3 ro, vec3 rd) {
-  vec3 ray = rd + vec3(0.00001, 0.00001, 0.00001);
-  vec3 facing = sign(ray);
-  return min((facing.x * 13.0 - ro.x) / ray.x, (2.0 + facing.z * 19.0 - ro.z) / ray.z);
-}
