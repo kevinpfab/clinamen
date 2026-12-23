@@ -1,9 +1,8 @@
 import * as THREE from "three";
 import { rendererPixelRatioLimit } from "../config";
 
-// The Stage owns the foundational Three.js singletons — renderer, scene, camera,
-// clock — plus the DOM mount. main.ts creates it before loading scene systems.
-export let clock: THREE.Clock;
+// The Stage owns the foundational Three.js singletons — renderer, scene, and
+// camera — plus the DOM mount. main.ts creates it before loading scene systems.
 export let scene: THREE.Scene;
 
 // The point the camera orbits and looks at; shared with the camera controls.
@@ -57,7 +56,6 @@ export function createStage() {
     throw new Error("clinamen could not find its app container.");
   }
 
-  clock = new THREE.Clock();
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
   cameraTarget.set(0, 0, 0);

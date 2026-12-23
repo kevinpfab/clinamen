@@ -6,7 +6,7 @@ import {
   waterSimulationStep,
   world,
 } from "./config";
-import { camera, clock, disposeStage, getWindowAspect, renderer, scene } from "./core/stage";
+import { camera, disposeStage, getWindowAspect, renderer, scene } from "./core/stage";
 import { getWaterSurfaceRadius } from "./core/world";
 import { frameCamera } from "./core/camera-controls";
 import { waterUniforms } from "./water/uniforms";
@@ -49,6 +49,8 @@ let audioEngine: BasinAudio | null = null;
 let animationFrame = 0;
 let waterSimulationAccumulator = 0;
 let disposed = false;
+let elapsed = 0;
+let lastTickAt: number | null = null;
 let lastAnimationFrameAt = performance.now();
 const resolutionGovernor = new ResolutionGovernor();
 const diagnostics = import.meta.env.DEV ? createFrameDiagnostics() : null;
@@ -159,6 +161,16 @@ function stepWaterSimulation(delta: number) {
   }
 }
 
+// Real seconds since the last tick. Time spent in a hidden tab counts toward
+// elapsed, but the tick in startAnimationLoop keeps it out of the next step.
+function tick() {
+  const now = performance.now();
+  const seconds = (now - (lastTickAt ?? now)) / 1000;
+  lastTickAt = now;
+  elapsed += seconds;
+  return seconds;
+}
+
 function animate(now: DOMHighResTimeStamp) {
   animationFrame = window.requestAnimationFrame(animate);
   const rafDelta = now - lastAnimationFrameAt;
@@ -169,8 +181,7 @@ function animate(now: DOMHighResTimeStamp) {
   }
   diagnostics?.beginFrame(now, rafDelta);
 
-  const delta = Math.min(clock.getDelta(), 0.04);
-  const elapsed = clock.elapsedTime;
+  const delta = Math.min(tick(), 0.04);
   waterUniforms.uTime.value = elapsed;
 
   const heldBowl = pointerController?.getDraggedBowl() ?? null;
@@ -205,7 +216,7 @@ function startAnimationLoop() {
     return;
   }
 
-  clock.getDelta();
+  tick();
   lastAnimationFrameAt = performance.now();
   animationFrame = window.requestAnimationFrame(animate);
 }
