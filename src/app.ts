@@ -59,10 +59,6 @@ type Destroyable = {
   destroy: () => void;
 };
 
-type DisposeAppOptions = {
-  disposeSharedResources?: boolean;
-};
-
 function clearWaterState() {
   waterSimulationAccumulator = 0;
   clearWaterSimulation();
@@ -265,12 +261,11 @@ function handleVisibilityChange() {
   }
 }
 
-export function disposeApp(options: DisposeAppOptions = {}) {
+function disposeApp() {
   if (disposed) {
     return;
   }
   disposed = true;
-  const disposeSharedResources = options.disposeSharedResources ?? true;
 
   stopAnimationLoop();
   intro?.dispose();
@@ -283,7 +278,7 @@ export function disposeApp(options: DisposeAppOptions = {}) {
   window.removeEventListener("click", handleAudioUnlockGesture);
   window.removeEventListener("resize", updateWorldSize);
   document.removeEventListener("visibilitychange", handleVisibilityChange);
-  window.removeEventListener("beforeunload", handleBeforeUnload);
+  window.removeEventListener("pagehide", handlePageHide);
   offRipple();
   offTone();
   flowShapeControl?.destroy();
@@ -292,13 +287,11 @@ export function disposeApp(options: DisposeAppOptions = {}) {
   bowlSystem.dispose();
   room.dispose();
   lighting.dispose();
-  if (disposeSharedResources) {
-    disposeBowlField();
-    disposeWaveState();
-    disposeWaterSimulation();
-    disposeNoiseTexture();
-    disposeStage();
-  }
+  disposeBowlField();
+  disposeWaveState();
+  disposeWaterSimulation();
+  disposeNoiseTexture();
+  disposeStage();
   void audioEngine?.close();
   audioEngine = null;
 }
@@ -308,8 +301,12 @@ function attachControls() {
   keyboardController = createKeyboardController({ moveCamera });
 }
 
-function handleBeforeUnload() {
-  disposeApp();
+// The browser may keep a page it leaves and show it again on Back, still
+// running, so only a page that is really going away is taken down.
+function handlePageHide(event: PageTransitionEvent) {
+  if (!event.persisted) {
+    disposeApp();
+  }
 }
 
 const offRipple = bus.on("ripple", ({ x, z, strength, direction }) => {
@@ -394,11 +391,6 @@ window.addEventListener("pointerdown", handleAudioUnlockGesture);
 window.addEventListener("click", handleAudioUnlockGesture);
 window.addEventListener("resize", updateWorldSize);
 document.addEventListener("visibilitychange", handleVisibilityChange);
-window.addEventListener("beforeunload", handleBeforeUnload);
-if (import.meta.hot) {
-  import.meta.hot.dispose(() => {
-    disposeApp({ disposeSharedResources: false });
-  });
-}
+window.addEventListener("pagehide", handlePageHide);
 
 startAnimationLoop();
