@@ -1,9 +1,14 @@
 // A white hall in late afternoon. Low sun comes through tall windows on the
 // left and lies in long bars across the oak and the water.
-// Canonical units: x from -13 to 13, z from -17 to 21, ceiling at 10.5.
+// It fills HALL_LOW to HALL_HIGH (settings.ts), with the windows at HALL_LOW.x.
+
+// Distance along the wall from the middle of the nearest window.
+float fromWindow(float z) {
+  return (fract(z / WINDOW_PERIOD + 0.5) - 0.5) * WINDOW_PERIOD;
+}
 
 float windowPanes(vec2 zy, float blur) {
-  float z = (fract(zy.x / 5.4 + 0.5) - 0.5) * 5.4;
+  float z = fromWindow(zy.x);
   float opening = band(z, -1.75, 1.75, blur) * band(zy.y, 0.35, 9.5, blur);
   float mullion = 1.0 - smoothstep(max(0.055 - blur, 0.0), 0.055 + blur, abs(z));
   float bars = seam(zy.y - 0.35, 1.83, 0.035, blur);
@@ -12,7 +17,7 @@ float windowPanes(vec2 zy, float blur) {
 }
 
 float sunGate(vec3 p) {
-  float t = (-13.0 - p.x) / SUN_DIRECTION.x;
+  float t = (HALL_LOW.x - p.x) / SUN_DIRECTION.x;
   vec3 h = p + SUN_DIRECTION * t;
   return windowPanes(h.zy, 0.010 + abs(t) * 0.0045);
 }
@@ -28,9 +33,10 @@ vec3 roomSky(vec3 rd) {
 vec3 roomRadiance(vec3 ro, vec3 rd, float blur) {
   vec3 ray = rd + vec3(0.00001, 0.00001, 0.00001);
   vec3 facing = sign(ray);
-  float tx = (facing.x * 13.0 - ro.x) / ray.x;
-  float tz = (2.0 + facing.z * 19.0 - ro.z) / ray.z;
-  float ty = mix(1000.0, (10.5 - ro.y) / ray.y, step(0.0, ray.y) * step(ro.y, 10.5));
+  vec3 ahead = mix(HALL_LOW, HALL_HIGH, step(0.0, ray));
+  float tx = (ahead.x - ro.x) / ray.x;
+  float tz = (ahead.z - ro.z) / ray.z;
+  float ty = mix(1000.0, (HALL_HIGH.y - ro.y) / ray.y, step(0.0, ray.y) * step(ro.y, HALL_HIGH.y));
   float t = min(min(tx, tz), ty);
   float onX = step(tx, t);
   float onZ = step(tz, t) * (1.0 - onX);
@@ -47,12 +53,12 @@ vec3 roomRadiance(vec3 ro, vec3 rd, float blur) {
   vec3 plaster = vec3(0.80, 0.785, 0.755) * (0.94 + trowel * 0.10) * (1.0 - skirting * 0.35);
 
   // Window light falls off across the hall; the window wall itself is in shade.
-  float distanceFromWindows = unit((hit.x + 13.0) / 26.0);
+  float distanceFromWindows = unit((hit.x - HALL_LOW.x) / (HALL_HIGH.x - HALL_LOW.x));
   float reach = mix(1.05, 0.62, distanceFromWindows);
   float facingWindows = 0.62 + 0.50 * (onX * step(0.0, ray.x)) - 0.30 * onWindows;
-  float cornerY = 0.70 + 0.30 * smoothstep(0.0, 2.2, hit.y) * smoothstep(0.0, 2.0, 10.5 - hit.y + onCeiling * 9.0);
-  float cornerX = 0.74 + 0.26 * smoothstep(0.0, 2.4, 13.0 - abs(hit.x) + onX * 9.0);
-  float cornerZ = 0.74 + 0.26 * smoothstep(0.0, 2.4, 19.0 - abs(hit.z - 2.0) + onZ * 9.0);
+  float cornerY = 0.70 + 0.30 * smoothstep(0.0, 2.2, hit.y) * smoothstep(0.0, 2.0, HALL_HIGH.y - hit.y + onCeiling * 9.0);
+  float cornerX = 0.74 + 0.26 * smoothstep(0.0, 2.4, min(hit.x - HALL_LOW.x, HALL_HIGH.x - hit.x) + onX * 9.0);
+  float cornerZ = 0.74 + 0.26 * smoothstep(0.0, 2.4, min(hit.z - HALL_LOW.z, HALL_HIGH.z - hit.z) + onZ * 9.0);
   float sun = max(dot(normal, SUN_DIRECTION), 0.0) * sunGate(hit + normal * 0.02);
   float glimmer = poolGlimmer(vec2(along, up));
   float glimmerReach = onCeiling * exp(-dot(hit.xz, hit.xz) * 0.010) + (1.0 - onCeiling) * exp(-max(hit.y, 0.0) * 0.16) * 0.7;
@@ -62,7 +68,7 @@ vec3 roomRadiance(vec3 ro, vec3 rd, float blur) {
     + SUN_IRRADIANCE * vec3(1.0, 0.80, 0.58) * 0.040 * cornerY;
   vec3 wall = lambert(plaster, light);
 
-  float reveal = onWindows * band((fract(hit.z / 5.4 + 0.5) - 0.5) * 5.4, -1.95, 1.95, 0.02 + footprint)
+  float reveal = onWindows * band(fromWindow(hit.z), -1.95, 1.95, 0.02 + footprint)
     * band(hit.y, 0.15, 9.7, 0.02 + footprint);
   wall = mix(wall, vec3(0.52, 0.48, 0.42), reveal * 0.8);
   return mix(wall, roomSky(rd), onWindows * windowPanes(hit.zy, 0.006 + footprint));

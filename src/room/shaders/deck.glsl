@@ -20,8 +20,8 @@ vec3 deckAlbedo(vec2 p, float blur) {
 // start outside look in through the near wall.
 float roomReach(vec3 ro, vec3 rd) {
   vec3 ray = rd + vec3(0.00001, 0.00001, 0.00001);
-  vec3 facing = sign(ray);
-  return min((facing.x * 13.0 - ro.x) / ray.x, (2.0 + facing.z * 19.0 - ro.z) / ray.z);
+  vec3 ahead = mix(HALL_LOW, HALL_HIGH, step(0.0, ray));
+  return min((ahead.x - ro.x) / ray.x, (ahead.z - ro.z) / ray.z);
 }
 
 vec3 deckRadiance(vec3 p, vec3 normal) {

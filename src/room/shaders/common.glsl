@@ -24,7 +24,7 @@ float unit(float x) {
 }
 
 vec4 noise4(vec2 p) {
-  return texture2D(uNoiseMap, p * 0.03125);
+  return texture2D(uNoiseMap, p * NOISE_SCALE);
 }
 
 vec3 lambert(vec3 albedo, vec3 irradiance) {

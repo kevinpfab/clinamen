@@ -1,3 +1,4 @@
+import { noisePeriod } from "../water/noise-texture";
 import { roomSettings } from "./settings";
 import commonGlsl from "./shaders/common.glsl?raw";
 import hallGlsl from "./shaders/hall.glsl?raw";
@@ -8,6 +9,9 @@ const vec3 = (values: readonly number[]) => `vec3(${values.map(float).join(", ")
 // The light and materials of the hall never change, so they are compiled into
 // the shaders and whatever follows from them is worked out once.
 const settingsGlsl = `
+const vec3 HALL_LOW = ${vec3(roomSettings.hallLow)};
+const vec3 HALL_HIGH = ${vec3(roomSettings.hallHigh)};
+const float WINDOW_PERIOD = ${float(roomSettings.windowPeriod)};
 const vec3 SUN_DIRECTION = ${vec3(roomSettings.sunDirection.toArray())};
 const vec3 SUN_IRRADIANCE = ${vec3(roomSettings.sunIrradiance)};
 const vec3 SKY_IRRADIANCE = ${vec3(roomSettings.skyIrradiance)};
@@ -17,6 +21,7 @@ const float TILE_SIZE = ${float(roomSettings.tileSize)};
 const vec3 ABSORPTION = ${vec3(roomSettings.absorption)};
 const float RIPPLE_SLOPE = ${float(roomSettings.rippleSlope)};
 const float DECK_GLOSS = ${float(roomSettings.deckGloss)};
+const float NOISE_SCALE = ${float(1 / noisePeriod)};
 `;
 
 // hall.glsl answers two questions: what does a ray see, and does the sun reach

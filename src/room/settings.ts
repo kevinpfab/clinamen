@@ -4,7 +4,16 @@ import * as THREE from "three";
 // low sun through tall windows. Colors are linear RGB. The shaders see these as
 // constants; glsl.ts writes them out.
 export const roomSettings = {
-  // Points toward the sun.
+  // The hall in its own units, where the pool's radius is 7.9. x runs from the
+  // windows to the wall facing them, y from the floor to the ceiling.
+  hallLow: [-13, 0, -17],
+  hallHigh: [13, 10.5, 21],
+  // From the middle of one window to the next.
+  windowPeriod: 5.4,
+  // Points toward the sun. Two limits if you move it: x must stay negative,
+  // because the windows are on that side and hall.glsl divides by it; and below
+  // roughly 10 degrees of elevation the bowls' shadows outreach cellReach in
+  // bowl-cells.ts and break off.
   sunDirection: new THREE.Vector3(-0.84, 0.45, 0.3).normalize(),
   // Light arriving straight from the sun, and from everything else.
   sunIrradiance: [9.4, 7.0, 4.5],
