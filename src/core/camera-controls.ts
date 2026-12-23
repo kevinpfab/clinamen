@@ -17,7 +17,7 @@ export const cameraOrbit: CameraOrbitState = {
   hasUserControl: false,
 };
 
-export function getResponsiveCameraDefaults(aspect: number) {
+function getResponsiveCameraDefaults(aspect: number) {
   const isPortrait = aspect < 1;
   const useMobileOverview = isMobilePerformanceTarget || isPortrait;
 
@@ -40,7 +40,7 @@ export function getResponsiveCameraDefaults(aspect: number) {
   };
 }
 
-export function getPoolFitDistance(radius: number, fovDeg: number, aspect: number) {
+function getPoolFitDistance(radius: number, fovDeg: number, aspect: number) {
   // Treat the pool as a bounding sphere of `radius` and back the camera off far
   // enough that it sits inside the frustum on the narrower axis (width in
   // portrait). Keeps the whole basin on screen without page scrolling.
