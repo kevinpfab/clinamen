@@ -179,6 +179,11 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     if (!dragState) {
       return;
     }
+    // Count the time since the last move, or a bowl held still would shoot off.
+    const { bowl, releaseVelocity } = dragState;
+    const restingPoint = new THREE.Vector2(bowl.mesh.position.x, bowl.mesh.position.z);
+    pushDragSample(dragState, restingPoint, performance.now() / 1000);
+    bowl.velocity.copy(releaseVelocity);
     releasePointer(dragState.pointerId);
     dragState = null;
   }
@@ -354,6 +359,31 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     finishCameraOrbitDrag(event);
   }
 
+  // The browser took the pointer away. Such events need not carry a position,
+  // so a held bowl keeps its last motion instead of being thrown from there.
+  function cancelPointer(event: PointerEvent) {
+    activeTouches.delete(event.pointerId);
+    if (pinchState && activeTouches.size < 2) {
+      endPinch();
+      return;
+    }
+
+    if (dragState?.pointerId === event.pointerId) {
+      cancelBowlDrag();
+    }
+    if (cameraOrbitDragState?.pointerId === event.pointerId) {
+      cancelCameraOrbitDrag();
+    }
+  }
+
+  // Also follows every ordinary release, which has nothing left to cancel by
+  // then, and a pinch that has just captured the same finger again.
+  function handleLostPointerCapture(event: PointerEvent) {
+    if (!renderer.domElement.hasPointerCapture(event.pointerId)) {
+      cancelPointer(event);
+    }
+  }
+
   function cancelInteractions() {
     cancelBowlDrag();
     cancelCameraOrbitDrag();
@@ -364,7 +394,8 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
   addDomListener("pointerdown", handlePointerDown);
   addDomListener("pointermove", handlePointerMove);
   addDomListener("pointerup", finishPointerInteraction);
-  addDomListener("pointercancel", finishPointerInteraction);
+  addDomListener("pointercancel", cancelPointer);
+  addDomListener("lostpointercapture", handleLostPointerCapture);
   addDomListener("wheel", handleWheel, { passive: false });
 
   return {
