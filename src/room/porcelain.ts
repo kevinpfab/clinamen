@@ -1,17 +1,11 @@
 import * as THREE from "three";
 import { addBowlPulse } from "../bowls/materials";
+import { replaceOnce } from "../core/replace-once";
 import { hallShaderGlsl } from "./glsl";
 import bowlsGlsl from "./shaders/bowls.glsl?raw";
 import porcelainGlsl from "./shaders/porcelain.glsl?raw";
 
 const pulseStrength = 0.5;
-
-function replaceOnce(source: string, search: string, replacement: string) {
-  if (!source.includes(search)) {
-    throw new Error(`Porcelain shader is missing "${search}".`);
-  }
-  return source.replace(search, () => replacement);
-}
 
 // Glazed porcelain standing in the room: its reflections come from the room's
 // environment map, and its sunlight passes the architecture, the other bowls,

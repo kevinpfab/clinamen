@@ -4,6 +4,7 @@ import {
   bowlImpactInwardReachScale,
   bowlImpactRimInnerRadius,
 } from "../config";
+import { replaceOnce } from "../core/replace-once";
 
 // The blush and rim flare of a struck bowl.
 const porcelainPulseWarmColor = new THREE.Color(0xff9f72);
@@ -20,45 +21,33 @@ const bowlRimPulseStrengthLimit = 1.4 * bowlImpactColorIntensity;
 // The warm-to-cool blush that crosses a bowl when it is struck.
 export function addBowlPulse(
   shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string },
-  strength = 1,
+  strength: number,
 ) {
   shader.uniforms.uBowlPulseWarmColor = { value: porcelainPulseWarmColor };
   shader.uniforms.uBowlPulseCoolColor = { value: porcelainPulseCoolColor };
-  shader.vertexShader = shader.vertexShader
-    .replace(
-      "#include <common>",
-      `#include <common>
+  shader.vertexShader = replaceOnce(shader.vertexShader, "#include <common>", `#include <common>
 attribute float aBowlToneRatio;
 attribute float aBowlPulseEnvelope;
 attribute vec2 aBowlImpactDirection;
 varying float vBowlToneRatio;
 varying float vBowlPulseEnvelope;
 varying vec2 vBowlLocalRadial;
-varying vec2 vBowlImpactDirection;`,
-    )
-    .replace(
-      "#include <begin_vertex>",
-      `vBowlToneRatio = aBowlToneRatio;
+varying vec2 vBowlImpactDirection;`);
+  shader.vertexShader = replaceOnce(shader.vertexShader, "#include <begin_vertex>", `vBowlToneRatio = aBowlToneRatio;
 vBowlPulseEnvelope = aBowlPulseEnvelope;
 vec2 bowlLocalOffset = position.xz;
 vBowlLocalRadial = length(bowlLocalOffset) > 0.001 ? normalize(bowlLocalOffset) : vec2(1.0, 0.0);
 vBowlImpactDirection = aBowlImpactDirection;
-#include <begin_vertex>`,
-    );
-  shader.fragmentShader = shader.fragmentShader
-    .replace(
-      "#include <common>",
-      `#include <common>
+#include <begin_vertex>`);
+
+  let fragment = replaceOnce(shader.fragmentShader, "#include <common>", `#include <common>
 uniform vec3 uBowlPulseWarmColor;
 uniform vec3 uBowlPulseCoolColor;
 varying float vBowlToneRatio;
 varying float vBowlPulseEnvelope;
 varying vec2 vBowlLocalRadial;
-varying vec2 vBowlImpactDirection;`,
-    )
-    .replace(
-      "#include <color_fragment>",
-      `#include <color_fragment>
+varying vec2 vBowlImpactDirection;`);
+  fragment = replaceOnce(fragment, "#include <color_fragment>", `#include <color_fragment>
 float bowlPulseEnvelope = clamp(vBowlPulseEnvelope * ${(bowlImpactColorIntensity * strength).toFixed(3)}, 0.0, ${bowlPulseEnvelopeLimit.toFixed(3)});
 vec2 bowlImpactDirection = length(vBowlImpactDirection) > 0.001
   ? normalize(vBowlImpactDirection)
@@ -69,18 +58,12 @@ vec2 bowlLocalRadial = length(vBowlLocalRadial) > 0.001
 float bowlContactSide = smoothstep(-0.32, 0.82, dot(bowlLocalRadial, bowlImpactDirection));
 float bowlBodyPulse = bowlPulseEnvelope * (0.24 + bowlContactSide * 0.52);
 vec3 bowlPulseColor = mix(uBowlPulseWarmColor, uBowlPulseCoolColor, clamp(vBowlToneRatio, 0.0, 1.0));
-diffuseColor.rgb = mix(diffuseColor.rgb, bowlPulseColor, clamp(bowlBodyPulse, 0.0, ${bowlPulseMixLimit.toFixed(3)}));`,
-    )
-    .replace(
-      "#include <roughnessmap_fragment>",
-      `#include <roughnessmap_fragment>
-roughnessFactor = clamp(roughnessFactor - bowlPulseEnvelope * ${bowlPulseRoughnessLift.toFixed(3)}, 0.24, roughness);`,
-    )
-    .replace(
-      "#include <emissivemap_fragment>",
-      `#include <emissivemap_fragment>
-totalEmissiveRadiance += bowlPulseColor * bowlPulseEnvelope * (${bowlPulseEmissiveBase.toFixed(3)} + bowlContactSide * ${bowlPulseEmissiveContact.toFixed(3)});`,
-    );
+diffuseColor.rgb = mix(diffuseColor.rgb, bowlPulseColor, clamp(bowlBodyPulse, 0.0, ${bowlPulseMixLimit.toFixed(3)}));`);
+  fragment = replaceOnce(fragment, "#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+roughnessFactor = clamp(roughnessFactor - bowlPulseEnvelope * ${bowlPulseRoughnessLift.toFixed(3)}, 0.24, roughness);`);
+  fragment = replaceOnce(fragment, "#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+totalEmissiveRadiance += bowlPulseColor * bowlPulseEnvelope * (${bowlPulseEmissiveBase.toFixed(3)} + bowlContactSide * ${bowlPulseEmissiveContact.toFixed(3)});`);
+  shader.fragmentShader = fragment;
 }
 
 // The rim-flare fragment is shared: the instanced field rims feed it per-bowl
