@@ -7,14 +7,6 @@ uniform mat4 uReflectionMatrix;
 uniform vec4 uPoolData;
 uniform float uPixelAngle;
 
-const float WATER_DEPTH = 0.66;
-// The sun as a swimmer sees it, bent toward the vertical.
-const vec3 BENT_SUN = vec3(
-  SUN_DIRECTION.x / 1.333,
-  sqrt(1.0 - dot(SUN_DIRECTION.xz, SUN_DIRECTION.xz) / (1.333 * 1.333)),
-  SUN_DIRECTION.z / 1.333
-);
-
 vec2 waveUv(vec2 p) {
   return clamp((p - uSimWorld.xy) / uSimWorld.zw, 0.001, 0.999);
 }
@@ -46,13 +38,14 @@ float sunUnderwater(vec2 entry) {
   float still = min(rippleA(entry).b, rippleB(entry).b);
   float threads = 0.40 + 0.98 * still / (1.0 + still * 0.22);
   float moving = texture2D(uWaveDerivedMap, waveUv(entry)).z;
-  return sunPastBowls(entry, 0.050 + SUN_SOFTNESS) * (threads + moving * 0.55);
+  return min(sunPastBowls(entry, 0.050 + SUN_SOFTNESS), sunPastRising(entry)) * (threads + moving * 0.55);
 }
 
 float skyPastBowl(vec2 p) {
   vec4 bowl = nearestBowl(p);
   float clearance = mix(9.0, length(p - bowl.xy) - bowl.z * 0.9, bowl.w);
-  return 1.0 - 0.72 * (1.0 - smoothstep(-0.32, 0.55, clearance));
+  float sky = 1.0 - 0.72 * (1.0 - smoothstep(-0.32, 0.55, clearance));
+  return min(sky, skyPastRising(p));
 }
 
 vec3 underwaterRadiance(vec3 p, vec3 ray, vec4 bowl) {
@@ -73,7 +66,7 @@ vec3 underwaterRadiance(vec3 p, vec3 ray, vec4 bowl) {
   float hb = dot(eo, ed);
   float discriminant = hb * hb - ha * (dot(eo, eo) - 1.0);
   float toHull = (-hb - sqrt(max(discriminant, 0.0))) / ha;
-  float onHull = step(0.0, discriminant) * step(0.0, toHull) * step(toHull, t) * bowl.w;
+  float onHull = step(0.0, discriminant) * step(0.0, toHull) * step(toHull, t) * bowl.w * hasSettled(bowl);
 
   vec3 q = p + ray * t;
   vec2 entry = q.xz - BENT_SUN.xz / BENT_SUN.y * q.y;
@@ -104,21 +97,17 @@ vec3 underwaterRadiance(vec3 p, vec3 ray, vec4 bowl) {
   // sun's slant makes its real path 1.35 times the depth (1 / BENT_SUN.y); the
   // shorter one is chosen by eye, for the warmth it leaves on the floor.
   vec3 lightPath = exp(ABSORPTION * q.y * 1.15);
-  vec3 body = LINER_ALBEDO * (SUN_IRRADIANCE * SUN_DIRECTION.y * 0.030 + SKY_IRRADIANCE * 0.034);
-  vec3 through = floorLight * lightPath * exp(-ABSORPTION * t) + body * (1.0 - exp(-t * vec3(0.8, 0.8, 0.8)));
+  vec3 through = floorLight * lightPath * exp(-ABSORPTION * t) + WATER_BODY * (1.0 - exp(-t * vec3(0.8, 0.8, 0.8)));
 
   vec3 hullNormal = normalize((h - center) * squash * squash);
-  float hullSun = max(dot(hullNormal, BENT_SUN), 0.0) * gate;
-  vec3 bounce = LINER_ALBEDO * (SUN_IRRADIANCE * SUN_DIRECTION.y * 0.42 + SKY_IRRADIANCE * 0.45);
-  vec3 hull = lambert(vec3(0.86, 0.84, 0.79), SUN_IRRADIANCE * hullSun + bounce + SKY_IRRADIANCE * 0.18)
-    * exp(-ABSORPTION * (toHull - h.y));
+  vec3 hull = submergedPorcelain(hullNormal, gate, POOL_BOUNCE + SKY_IRRADIANCE * 0.18, toHull - h.y);
 
-  return mix(through, hull, onHull);
+  return pastRising(p, ray, mix(t, toHull, onHull), mix(through, hull, onHull));
 }
 
 vec3 waterRadiance(vec3 p) {
   vec4 bowl = nearestBowl(p.xz);
-  vec2 tilt = surfaceTilt(p.xz, bowl);
+  vec2 tilt = surfaceTilt(p.xz, waterlineBowl(p.xz, bowl));
   vec3 normal = normalize(vec3(tilt.x, 1.0, tilt.y));
   vec3 toSurface = p - cameraPosition;
   float range = length(toSurface);

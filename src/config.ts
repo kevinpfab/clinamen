@@ -71,8 +71,8 @@ export const waterWaveSpeed = 1.15;
 
 // --- Intro emergence ---
 // How far below its resting plane a bowl sits while it waits to surface
-// during the intro reveal. Deep enough that even the tallest rim hides
-// far below the opaque water until its rise begins.
+// during the intro reveal. That is below the pool's floor; room/rising.ts
+// decides where the water shows it.
 export const bowlEmergenceDepth = 1.35;
 
 // --- Motion / physics tuning ---

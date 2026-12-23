@@ -1,13 +1,20 @@
-// The nearest bowl to any point, and the shade it casts. nearestBowl() returns
-// (center.x, center.z, radius, 1 if there is one within reach).
+// The nearest bowl to any point, and the shade it casts.
 uniform sampler2D uBowlCells;
 uniform vec4 uSimWorld;
 
-vec4 nearestBowl(vec2 p) {
+// The bowl nearest to p in a map of them: center, radius (0 if there is none
+// within reach), and the height of its base.
+vec4 nearestIn(sampler2D cells, vec2 p) {
   vec2 uv = clamp((p - uSimWorld.xy) / uSimWorld.zw, 0.0, 0.9999);
   vec2 texel = (floor(uv * BOWL_CELL_MAP_SIZE) + 0.5) / BOWL_CELL_MAP_SIZE;
-  vec4 cell = texture2D(uBowlCells, texel);
-  return vec4(uSimWorld.xy + texel * uSimWorld.zw + cell.xy, cell.z, step(0.001, cell.z));
+  vec4 cell = texture2D(cells, texel);
+  return vec4(uSimWorld.xy + texel * uSimWorld.zw + cell.xy, cell.zw);
+}
+
+// Center, radius, and 1 if there is one within reach.
+vec4 nearestBowl(vec2 p) {
+  vec4 bowl = nearestIn(uBowlCells, p);
+  return vec4(bowl.xyz, step(0.001, bowl.z));
 }
 
 // Horizontal distance from the rim of a bowl to a ray leaving p for the sun,

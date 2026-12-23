@@ -90,12 +90,16 @@ function sampleWallRadius(wall: THREE.Vector2[], height: number) {
 // What the room's shaders need to know of the bowl's shape, for radius 1.
 export function getBowlShape() {
   const { outer, inner, rimY } = createBowlShellProfile(1);
+  // The three points of the lip follow the wall.
   const lipOuter = outer[outer.length - 3];
+  const widest = outer[outer.length - 4];
   return {
     draft: bowlDraft,
     // Where the outside of the wall meets the water.
     waterlineRadius: sampleWallRadius(outer, bowlDraft),
     rimRadius: lipOuter.x,
+    rimHeight: rimY,
+    widestHeight: widest.y,
     rimFreeboard: rimY - bowlDraft,
     // The point of the lip that casts its shadow into the bowl: just inside
     // the crown.

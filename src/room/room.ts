@@ -5,7 +5,7 @@ import type { LightingSystem } from "../core/lighting";
 import { camera, renderer, scene } from "../core/stage";
 import { waterUniforms } from "../water/uniforms";
 import { createBackdrop } from "./backdrop";
-import { createBowlCellMap } from "./bowl-cells";
+import { createBowlCells } from "./bowl-cells";
 import { createDeck } from "./deck";
 import { captureEnvironment } from "./environment";
 import { createLids } from "./lids";
@@ -38,7 +38,7 @@ function setUpSun({ key }: LightingSystem) {
 //    7    glow of struck rims (bowls/instances.ts, intro/hero-rim.ts)
 export function createRoom(lighting: LightingSystem) {
   const ripples = createRippleTexture();
-  const cells = createBowlCellMap();
+  const cells = createBowlCells();
   const mirror = createMirror();
   const seenHall = createSeenHall();
   const uniforms: Record<string, THREE.IUniform> = {
@@ -48,7 +48,7 @@ export function createRoom(lighting: LightingSystem) {
     uSimWorld: waterUniforms.uSimWorld,
     uPoolData: waterUniforms.uPoolData,
     uRippleTile: { value: ripples },
-    uBowlCells: { value: cells.texture },
+    uBowlCells: { value: cells.floating },
     uRoomScale: { value: 1 },
     uPixelAngle: { value: 0 },
     uSeenLow: { value: seenHall.low },
@@ -58,7 +58,7 @@ export function createRoom(lighting: LightingSystem) {
   let environment = captureEnvironment(uniforms);
   const porcelain = createRoomPorcelain(environment.texture, uniforms);
   const backdrop = createBackdrop(uniforms);
-  const water = createWater(uniforms, mirror);
+  const water = createWater(uniforms, mirror, cells.rising);
   const deck = createDeck(uniforms);
   const lids = createLids();
   const meshes = [water.mesh, ...deck.meshes, backdrop.mesh, lids.mesh];
@@ -93,7 +93,7 @@ export function createRoom(lighting: LightingSystem) {
       uniforms.uPixelAngle.value = (2 * Math.tan(fov / 2)) / drawingSize.y;
       seenHall.update(uniforms.uRoomScale.value);
       lids.update(bowls);
-      cells.update(bowls);
+      water.setRising(cells.update(bowls));
       mirror.update();
     },
 

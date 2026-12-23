@@ -22,6 +22,7 @@ export const roomSettings = {
   sunSoftness: 0.012,
   liner: [0.2, 0.61, 0.82],
   tileSize: 0.36,
+  waterDepth: 0.66,
   // How strongly each color is absorbed per unit of water.
   absorption: [1.45, 0.25, 0.1],
   // Ambient ripple steepness. Real indoor water is almost flat.

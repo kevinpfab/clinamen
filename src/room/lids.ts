@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { getWaterlineRadius } from "../bowls/geometry";
 import type { BowlBody } from "../bowls/types";
 import { maxWaterBowls } from "../config";
+import { isRising } from "./rising";
 
 const lidHeight = 0.004;
 const radiusSteps = 64;
@@ -37,7 +38,8 @@ export function createLids() {
       for (let i = 0; i < count; i += 1) {
         const { position } = bowls[i].mesh;
         const { radius } = bowls[i];
-        const size = radius * radiusAt(-position.y / radius);
+        // A rising bowl comes up full; the water itself fades out inside it.
+        const size = isRising(bowls[i]) ? 0 : radius * radiusAt(-position.y / radius);
         matrix.makeScale(size, 1, size);
         matrix.setPosition(position.x, lidHeight, position.z);
         mesh.setMatrixAt(i, matrix);
