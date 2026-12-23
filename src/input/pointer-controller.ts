@@ -11,9 +11,10 @@ import {
   velocityWorldScale,
 } from "../config";
 import { renderer } from "../core/stage";
-import { applyCameraOrbit, cameraOrbit } from "../core/camera-controls";
+import { cameraOrbit } from "../core/camera-controls";
 import type { BowlSystem } from "../bowls/system";
 import type { BowlBody } from "../bowls/types";
+import { moveCamera } from "./orbit";
 import type { CameraOrbitDragState, DragState } from "./types";
 import { getPointerWaterPoint } from "./water-point";
 import {
@@ -149,14 +150,11 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     cameraOrbitDragState.previousClientX = event.clientX;
     cameraOrbitDragState.previousClientY = event.clientY;
 
-    cameraOrbit.azimuth -= deltaX * cameraOrbitDragSensitivity;
-    cameraOrbit.pitch = THREE.MathUtils.clamp(
-      cameraOrbit.pitch + deltaY * cameraOrbitPitchSensitivity,
-      cameraOrbit.minPitch,
-      cameraOrbit.maxPitch,
+    moveCamera(
+      -deltaX * cameraOrbitDragSensitivity,
+      deltaY * cameraOrbitPitchSensitivity,
+      1,
     );
-    cameraOrbit.hasUserControl = true;
-    applyCameraOrbit();
   }
 
   function finishCameraOrbitDrag(event: PointerEvent) {
@@ -220,13 +218,7 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
       return;
     }
     const ratio = pinchState.initialDistance / distance;
-    cameraOrbit.distance = THREE.MathUtils.clamp(
-      pinchState.initialCameraDistance * ratio,
-      cameraOrbit.minDistance,
-      cameraOrbit.maxDistance,
-    );
-    cameraOrbit.hasUserControl = true;
-    applyCameraOrbit();
+    moveCamera(0, 0, (pinchState.initialCameraDistance * ratio) / cameraOrbit.distance);
   }
 
   function endPinch() {
@@ -247,14 +239,7 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
 
   function handleWheel(event: WheelEvent) {
     event.preventDefault();
-    const zoomFactor = Math.exp(event.deltaY * cameraZoomSensitivity);
-    cameraOrbit.distance = THREE.MathUtils.clamp(
-      cameraOrbit.distance * zoomFactor,
-      cameraOrbit.minDistance,
-      cameraOrbit.maxDistance,
-    );
-    cameraOrbit.hasUserControl = true;
-    applyCameraOrbit();
+    moveCamera(0, 0, Math.exp(event.deltaY * cameraZoomSensitivity));
   }
 
   function handlePointerDown(event: PointerEvent) {

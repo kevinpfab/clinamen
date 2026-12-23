@@ -34,6 +34,8 @@ import { getMinPixelRatio, ResolutionGovernor } from "./core/resolution-governor
 import { createFrameDiagnostics } from "./core/frame-diagnostics";
 import { BowlSystem } from "./bowls/system";
 import { createPointerController, type PointerController } from "./input/pointer-controller";
+import { createKeyboardController, type KeyboardController } from "./input/keyboard-controller";
+import { moveCamera } from "./input/orbit";
 import type { FlowShape } from "./physics/flow";
 
 const bus = new EventBus<BasinEvents>();
@@ -41,6 +43,7 @@ const lighting = createLighting();
 const room = createRoom(lighting);
 const bowlSystem = new BowlSystem(bus, room.porcelain);
 let pointerController: PointerController | null = null;
+let keyboardController: KeyboardController | null = null;
 let intro: IntroSequence | null = null;
 let audioEngine: BasinAudio | null = null;
 let animationFrame = 0;
@@ -180,6 +183,7 @@ function animate(now: DOMHighResTimeStamp) {
   bowlSystem.updateResonance(delta);
   diagnostics?.mark("resonance");
   intro?.update(delta);
+  keyboardController?.update(delta);
   bowlSystem.updateInstances();
   diagnostics?.mark("instances");
   diagnostics?.beginGpuWork();
@@ -262,6 +266,8 @@ export function disposeApp(options: DisposeAppOptions = {}) {
   intro = null;
   pointerController?.dispose();
   pointerController = null;
+  keyboardController?.dispose();
+  keyboardController = null;
   window.removeEventListener("pointerdown", handleAudioUnlockGesture);
   window.removeEventListener("click", handleAudioUnlockGesture);
   window.removeEventListener("resize", updateWorldSize);
@@ -286,6 +292,11 @@ export function disposeApp(options: DisposeAppOptions = {}) {
   audioEngine = null;
 }
 
+function attachControls() {
+  pointerController = createPointerController({ bowlSystem });
+  keyboardController = createKeyboardController({ moveCamera });
+}
+
 function handleBeforeUnload() {
   disposeApp();
 }
@@ -300,13 +311,14 @@ const offTone = bus.on("tone", ({ sizeRatio, strength, sustain }) => {
 clearWaterState();
 updateWorldSize();
 bowlSystem.rebuild();
+
 // The title screen owns the first interaction (its strike doubles as the
-// audio-unlock gesture); pointer orbit/drag controls attach once it hands off.
+// audio-unlock gesture); the controls attach once it hands off.
 const skipIntro = import.meta.env.DEV &&
   new URLSearchParams(window.location.search).has("skipIntro");
 if (skipIntro) {
   document.body.classList.remove("is-intro");
-  pointerController = createPointerController({ bowlSystem });
+  attachControls();
 } else {
   intro = createIntroSequence({
     bus,
@@ -317,7 +329,7 @@ if (skipIntro) {
       if (disposed) {
         return;
       }
-      pointerController = createPointerController({ bowlSystem });
+      attachControls();
     },
   });
 }

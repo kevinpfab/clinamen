@@ -4,8 +4,8 @@ import { isMobilePerformanceTarget } from "../config";
 import type { CameraOrbitState } from "../input/types";
 import { getWaterSurfaceRadius } from "./world";
 
-// Orbit camera state and the math that frames the pool responsively. Pointer and
-// pinch handlers mutate cameraOrbit and call applyCameraOrbit to recompute the view.
+// Orbit camera state and the math that frames the pool responsively. The visitor
+// moves it through input/orbit.ts.
 export const cameraOrbit: CameraOrbitState = {
   azimuth: 0,
   pitch: 0.60,
