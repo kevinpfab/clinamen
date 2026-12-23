@@ -6,6 +6,9 @@ import { getWaterSurfaceRadius } from "../core/world";
 // their height below the surface.
 const floatingDraft = 0.3;
 
+// How deep a floating bowl of radius 1 sits.
+export const bowlDraft = bowlHeightScale * floatingDraft;
+
 // Pure mappings from a bowl index/radius to its physical height, resting plane,
 // drift bounds, and microtonal tone ratio. The water's surface is y = 0
 // everywhere.
@@ -14,7 +17,7 @@ export function getBowlHeight(radius: number) {
 }
 
 export function getBowlPlaneY(radius: number) {
-  return -getBowlHeight(radius) * floatingDraft;
+  return -radius * bowlDraft;
 }
 
 export function getBowlRadius(index: number, count: number) {

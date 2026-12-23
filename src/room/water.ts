@@ -1,9 +1,8 @@
 import * as THREE from "three";
 import { circularPoolSegments } from "../config";
 import { waterUniforms } from "../water/uniforms";
-import { finishGlsl, hallShaderGlsl, worldVertexShader } from "./glsl";
+import { bowlShaderGlsl, finishGlsl, hallShaderGlsl, worldVertexShader } from "./glsl";
 import type { Mirror } from "./mirror";
-import bowlsGlsl from "./shaders/bowls.glsl?raw";
 import waterGlsl from "./shaders/water.glsl?raw";
 
 export function createWater(uniforms: Record<string, THREE.IUniform>, mirror: Mirror) {
@@ -19,7 +18,7 @@ export function createWater(uniforms: Record<string, THREE.IUniform>, mirror: Mi
     fragmentShader: `
       varying vec3 vPoint;
       ${hallShaderGlsl}
-      ${bowlsGlsl}
+      ${bowlShaderGlsl}
       ${waterGlsl}
 
       void main() {

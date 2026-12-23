@@ -1,5 +1,8 @@
+import { getBowlShape } from "../bowls/geometry";
 import { noisePeriod } from "../water/noise-texture";
+import { bowlCellMapSize } from "./bowl-cells";
 import { roomSettings } from "./settings";
+import bowlsGlsl from "./shaders/bowls.glsl?raw";
 import commonGlsl from "./shaders/common.glsl?raw";
 import hallGlsl from "./shaders/hall.glsl?raw";
 
@@ -28,6 +31,18 @@ const float NOISE_SCALE = ${float(1 / noisePeriod)};
 // a point. The walls, the water's reflections, the polished floor, the shadows,
 // and the glaze on the bowls all ask the same functions, so they always agree.
 export const hallShaderGlsl = `${settingsGlsl}${commonGlsl}${hallGlsl}`;
+
+const bowlShape = getBowlShape();
+
+// The same goes for the shape of a bowl, given for radius 1 and floating level.
+export const bowlShaderGlsl = `
+const float BOWL_DRAFT = ${float(bowlShape.draft)};
+const float BOWL_WATERLINE_RADIUS = ${float(bowlShape.waterlineRadius)};
+const float BOWL_RIM_RADIUS = ${float(bowlShape.rimRadius)};
+const float BOWL_FREEBOARD = ${float(bowlShape.rimFreeboard)};
+const float BOWL_CELL_MAP_SIZE = ${float(bowlCellMapSize)};
+const vec2 BOWL_LIP = vec2(${float(bowlShape.lip.x)}, ${float(bowlShape.lip.y)});
+${bowlsGlsl}`;
 
 // Tone map, encode, and add half a level of noise so long gradients on plain
 // walls don't band. The noise fades out before black.

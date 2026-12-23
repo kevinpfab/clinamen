@@ -3,14 +3,14 @@
 
 // The rim shades the inside of its own bowl with a clean crescent.
 float sunPastOwnRim(vec3 p, vec3 center, float radius, float inside) {
-  float below = max(center.y + radius * 0.640 - p.y, 0.0);
+  float below = max(center.y + radius * BOWL_LIP.y - p.y, 0.0);
   vec2 exit = p.xz - center.xz + SUN_HEADING * SUN_SLANT * below;
   float softness = 0.006 + below * (0.018 + SUN_SOFTNESS * 1.6);
-  return 1.0 - inside * smoothstep(-softness, softness, length(exit) - radius * 0.950);
+  return 1.0 - inside * smoothstep(-softness, softness, length(exit) - radius * BOWL_LIP.x);
 }
 
 float sunPastNeighbor(vec3 p, vec3 center, float radius) {
-  float reach = max(radius * 0.44 - p.y, 0.0) * SUN_SLANT;
+  float reach = max(radius * BOWL_FREEBOARD - p.y, 0.0) * SUN_SLANT;
   vec4 neighbor = nearestBowl(center.xz + SUN_HEADING * (radius + 0.10));
   vec4 beside = nearestBowl(p.xz + SUN_HEADING * (reach + 0.05));
   float isOther = step(radius * 0.5, length(neighbor.xy - center.xz));
@@ -33,7 +33,7 @@ vec3 bounceOnBowl(vec3 p, vec3 center, float radius, float inside, float depth) 
   float gate = sunGate(vec3(center.x, 0.0, center.z) * uRoomScale);
   vec3 sun = SUN_IRRADIANCE * SUN_DIRECTION.y * gate;
   vec3 within = sun * vec3(0.95, 0.92, 0.86) * (0.10 + 0.24 * depth);
-  float low = 1.0 - smoothstep(0.0, radius * 0.44, p.y);
+  float low = 1.0 - smoothstep(0.0, radius * BOWL_FREEBOARD, p.y);
   float shimmer = poolGlimmer(vec2(p.x * 7.0 + p.z * 3.0, p.y * 11.0 + p.z * 6.0));
   vec3 fromPool = (sun * 0.14 * (0.4 + shimmer * 0.7) + SKY_IRRADIANCE * 0.12) * vec3(0.28, 0.80, 0.92) * (0.35 + low * 0.65);
   return mix(fromPool, within, inside) * uSceneDim;

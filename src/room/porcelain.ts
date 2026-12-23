@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import { addBowlPulse } from "../bowls/materials";
 import { replaceOnce } from "../core/replace-once";
-import { hallShaderGlsl } from "./glsl";
-import bowlsGlsl from "./shaders/bowls.glsl?raw";
+import { bowlShaderGlsl, hallShaderGlsl } from "./glsl";
 import porcelainGlsl from "./shaders/porcelain.glsl?raw";
 
 const pulseStrength = 0.5;
@@ -50,7 +49,7 @@ varying vec2 vBowlForm;
 varying vec3 vBowlPoint;
 varying vec4 vBowlBody;
 ${hallShaderGlsl}
-${bowlsGlsl}
+${bowlShaderGlsl}
 ${porcelainGlsl}`);
     fragment = replaceOnce(fragment, "#include <lights_fragment_begin>", `
 vec3 bowlNormal = normalize((vec4(normal, 0.0) * viewMatrix).xyz);

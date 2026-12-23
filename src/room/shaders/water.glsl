@@ -8,8 +8,6 @@ uniform vec4 uPoolData;
 uniform float uPixelAngle;
 
 const float WATER_DEPTH = 0.66;
-const float HULL_RADIUS = 0.835;
-const float HULL_DEPTH = 0.190;
 // The sun as a swimmer sees it, bent toward the vertical.
 const vec3 BENT_SUN = vec3(
   SUN_DIRECTION.x / 1.333,
@@ -37,7 +35,7 @@ vec2 surfaceTilt(vec2 p, vec4 bowl) {
   // Water climbs the glaze where it touches a bowl.
   vec2 away = p - bowl.xy;
   float distance = length(away) + 0.0001;
-  float meniscus = exp(-max(distance - bowl.z * HULL_RADIUS, 0.0) / 0.022) * bowl.w * 0.50;
+  float meniscus = exp(-max(distance - bowl.z * BOWL_WATERLINE_RADIUS, 0.0) / 0.022) * bowl.w * 0.50;
   vec2 tilt = ambient + waves + away / distance * meniscus;
   return tilt / (1.0 + length(tilt) * 1.1);
 }
@@ -67,15 +65,15 @@ vec3 underwaterRadiance(vec3 p, vec3 ray, vec4 bowl) {
   float t = min(toFloor, toWall);
 
   // The submerged part of the nearest hull, as a flattened ellipsoid.
-  vec3 squash = 1.0 / vec3(max(bowl.z, 0.05) * HULL_RADIUS, max(bowl.z, 0.05) * HULL_DEPTH, max(bowl.z, 0.05) * HULL_RADIUS);
+  vec3 squash = 1.0 / vec3(max(bowl.z, 0.05) * BOWL_WATERLINE_RADIUS, max(bowl.z, 0.05) * BOWL_DRAFT, max(bowl.z, 0.05) * BOWL_WATERLINE_RADIUS);
   vec3 center = vec3(bowl.x, 0.0, bowl.y);
   vec3 eo = (p - center) * squash;
   vec3 ed = ray * squash;
   float ha = dot(ed, ed);
   float hb = dot(eo, ed);
-  float inside = hb * hb - ha * (dot(eo, eo) - 1.0);
-  float toHull = (-hb - sqrt(max(inside, 0.0))) / ha;
-  float onHull = step(0.0, inside) * step(0.0, toHull) * step(toHull, t) * bowl.w;
+  float discriminant = hb * hb - ha * (dot(eo, eo) - 1.0);
+  float toHull = (-hb - sqrt(max(discriminant, 0.0))) / ha;
+  float onHull = step(0.0, discriminant) * step(0.0, toHull) * step(toHull, t) * bowl.w;
 
   vec3 q = p + ray * t;
   vec2 entry = q.xz - BENT_SUN.xz / BENT_SUN.y * q.y;

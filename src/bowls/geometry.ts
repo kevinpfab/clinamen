@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { bowlImpactRimInnerRadius, bowlLatheSegments } from "../config";
-import { getBowlHeight } from "./tuning";
+import { bowlDraft, getBowlHeight } from "./tuning";
 
 // Shared bowl profiles. The render path instances these unit-radius geometries
 // and applies per-bowl transforms instead of allocating geometry per bowl.
@@ -85,6 +85,22 @@ function sampleWallRadius(wall: THREE.Vector2[], height: number) {
     }
   }
   return 0;
+}
+
+// What the room's shaders need to know of the bowl's shape, for radius 1.
+export function getBowlShape() {
+  const { outer, inner, rimY } = createBowlShellProfile(1);
+  const lipOuter = outer[outer.length - 3];
+  return {
+    draft: bowlDraft,
+    // Where the outside of the wall meets the water.
+    waterlineRadius: sampleWallRadius(outer, bowlDraft),
+    rimRadius: lipOuter.x,
+    rimFreeboard: rimY - bowlDraft,
+    // The point of the lip that casts its shadow into the bowl: just inside
+    // the crown.
+    lip: inner[0],
+  };
 }
 
 // Height of the bowl's inner/outer wall at a given radius, walking a descending

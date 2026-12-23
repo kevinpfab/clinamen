@@ -6,13 +6,12 @@ import { waterUniforms } from "../water/uniforms";
 
 // A map of which bowl is nearest to every point on the pool, so the room
 // shaders can shade around a bowl exactly without looping over all of them.
-// Texels hold the bowl's center relative to the texel, and its radius. The
-// size is repeated in shaders/bowls.glsl.
-const cellMapSize = 512;
+// Texels hold the bowl's center relative to the texel, and its radius.
+export const bowlCellMapSize = 512;
 const cellReach = 0.9;
 
 export function createBowlCellMap() {
-  const target = new THREE.WebGLRenderTarget(cellMapSize, cellMapSize, {
+  const target = new THREE.WebGLRenderTarget(bowlCellMapSize, bowlCellMapSize, {
     type: THREE.HalfFloatType,
     format: THREE.RGBAFormat,
     minFilter: THREE.NearestFilter,
@@ -51,7 +50,7 @@ export function createBowlCellMap() {
       varying vec3 vCircle;
 
       void main() {
-        vec2 world = uSimWorld.xy + gl_FragCoord.xy / ${cellMapSize.toFixed(1)} * uSimWorld.zw;
+        vec2 world = uSimWorld.xy + gl_FragCoord.xy / ${bowlCellMapSize.toFixed(1)} * uSimWorld.zw;
         vec2 toCenter = vCircle.xy - world;
         float clearance = length(toCenter) - vCircle.z;
         if (clearance > ${cellReach.toFixed(2)}) {
