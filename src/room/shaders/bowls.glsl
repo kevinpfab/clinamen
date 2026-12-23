@@ -20,8 +20,8 @@ float rayClearance(vec2 p, vec2 towardSun, float reach, vec4 bowl) {
 
 // Sunlight reaching a point on the water's surface past the floating bowls.
 float sunPastBowls(vec2 p, float softness) {
-  float slant = length(uSunDirection.xz) / uSunDirection.y;
-  vec2 towardSun = normalize(uSunDirection.xz + vec2(0.00001, 0.0));
+  float slant = length(SUN_DIRECTION.xz) / SUN_DIRECTION.y;
+  vec2 towardSun = normalize(SUN_DIRECTION.xz + vec2(0.00001, 0.0));
   float reach = 0.17 * slant;
   float near = rayClearance(p, towardSun, reach, nearestBowl(p));
   float far = rayClearance(p, towardSun, reach, nearestBowl(p + towardSun * (reach + 0.12)));

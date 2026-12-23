@@ -14,6 +14,8 @@ const toTexture = new THREE.Matrix4().set(
   0, 0, 0, 1,
 );
 
+export type Mirror = ReturnType<typeof createMirror>;
+
 export function createMirror() {
   const target = new THREE.WebGLRenderTarget(1, 1, {
     type: THREE.HalfFloatType,
@@ -71,7 +73,6 @@ export function createMirror() {
     texture: target.texture,
     matrix,
 
-    // Expects a transparent black clear color.
     update() {
       renderer.getDrawingBufferSize(size).multiplyScalar(resolutionScale).ceil();
       if (target.width !== size.x || target.height !== size.y) {
@@ -80,11 +81,14 @@ export function createMirror() {
       placeEye();
       clipAtSurface();
 
+      // Transparent wherever no bowl is, so the water shows the room there.
       const { background } = scene;
       scene.background = null;
+      renderer.setClearAlpha(0);
       renderer.setRenderTarget(target);
       renderer.render(scene, eye);
       renderer.setRenderTarget(null);
+      renderer.setClearAlpha(1);
       scene.background = background;
     },
 

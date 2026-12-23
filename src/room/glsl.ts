@@ -1,0 +1,46 @@
+import { roomSettings } from "./settings";
+import commonGlsl from "./shaders/common.glsl?raw";
+import hallGlsl from "./shaders/hall.glsl?raw";
+
+const float = (value: number) => value.toPrecision(9);
+const vec3 = (values: readonly number[]) => `vec3(${values.map(float).join(", ")})`;
+
+// The light and materials of the hall never change, so they are compiled into
+// the shaders and whatever follows from them is worked out once.
+const settingsGlsl = `
+const vec3 SUN_DIRECTION = ${vec3(roomSettings.sunDirection.toArray())};
+const vec3 SUN_IRRADIANCE = ${vec3(roomSettings.sunIrradiance)};
+const vec3 SKY_IRRADIANCE = ${vec3(roomSettings.skyIrradiance)};
+const float SUN_SOFTNESS = ${float(roomSettings.sunSoftness)};
+const vec3 LINER_ALBEDO = ${vec3(roomSettings.liner)};
+const float TILE_SIZE = ${float(roomSettings.tileSize)};
+const vec3 ABSORPTION = ${vec3(roomSettings.absorption)};
+const float RIPPLE_SLOPE = ${float(roomSettings.rippleSlope)};
+const float DECK_GLOSS = ${float(roomSettings.deckGloss)};
+`;
+
+// hall.glsl answers two questions: what does a ray see, and does the sun reach
+// a point. The walls, the water's reflections, the polished floor, the shadows,
+// and the glaze on the bowls all ask the same functions, so they always agree.
+export const hallShaderGlsl = `${settingsGlsl}${commonGlsl}${hallGlsl}`;
+
+// Tone map, encode, and add half a level of noise so long gradients on plain
+// walls don't band. The noise fades out before black.
+export const finishGlsl = `
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+  gl_FragColor.rgb += grain / 255.0 * min(max(gl_FragColor.g, gl_FragColor.r) * 40.0, 1.0);
+`;
+
+export const worldVertexShader = `
+  varying vec3 vPoint;
+  varying vec3 vFacing;
+
+  void main() {
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    vPoint = world.xyz;
+    vFacing = mat3(modelMatrix) * normal;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`;

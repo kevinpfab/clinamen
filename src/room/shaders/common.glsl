@@ -13,10 +13,6 @@ uniform float uSceneDim;
 uniform float uRoomScale;
 uniform sampler2D uNoiseMap;
 uniform sampler2D uRippleTile;
-uniform vec3 uSunDirection;
-uniform vec3 uSunIrradiance;
-uniform vec3 uSkyIrradiance;
-uniform float uSunSoftness;
 
 float unit(float x) {
   return clamp(x, 0.0, 1.0);

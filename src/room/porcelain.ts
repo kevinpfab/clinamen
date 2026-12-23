@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import { addBowlPulse } from "../bowls/materials";
+import { hallShaderGlsl } from "./glsl";
 import bowlsGlsl from "./shaders/bowls.glsl?raw";
-import commonGlsl from "./shaders/common.glsl?raw";
-import hallGlsl from "./shaders/hall.glsl?raw";
 import porcelainGlsl from "./shaders/porcelain.glsl?raw";
 
 const pulseStrength = 0.5;
@@ -41,10 +40,7 @@ varying vec2 vBowlForm;
 varying vec3 vBowlPoint;
 varying vec4 vBowlBody;`);
     shader.vertexShader = replaceOnce(shader.vertexShader, "#include <project_vertex>", `#include <project_vertex>
-mat4 bowlToWorld = modelMatrix;
-#ifdef USE_INSTANCING
-  bowlToWorld = modelMatrix * instanceMatrix;
-#endif
+mat4 bowlToWorld = modelMatrix * instanceMatrix;
 vBowlForm = aBowlForm;
 vBowlPoint = (bowlToWorld * vec4(transformed, 1.0)).xyz;
 vBowlBody = vec4(bowlToWorld[3].xyz, length(bowlToWorld[0].xyz));`);
@@ -59,8 +55,7 @@ vBowlBody = vec4(bowlToWorld[3].xyz, length(bowlToWorld[0].xyz));`);
 varying vec2 vBowlForm;
 varying vec3 vBowlPoint;
 varying vec4 vBowlBody;
-${commonGlsl}
-${hallGlsl}
+${hallShaderGlsl}
 ${bowlsGlsl}
 ${porcelainGlsl}`);
     fragment = replaceOnce(fragment, "#include <lights_fragment_begin>", `
@@ -71,19 +66,15 @@ ${sunlitLights}`);
     // what the glaze reflects.
     fragment = replaceOnce(fragment, "#include <lights_fragment_maps>", `#include <lights_fragment_maps>
 iblIrradiance = vec3(0.0);
-irradiance = uSkyIrradiance * (0.62 + 0.38 * bowlNormal.y) * (1.0 - vBowlForm.y * 0.42) * uSceneDim
+irradiance = SKY_IRRADIANCE * (0.62 + 0.38 * bowlNormal.y) * (1.0 - vBowlForm.y * 0.42) * uSceneDim
   + bounceOnBowl(vBowlPoint, vBowlBody.xyz, vBowlBody.w, vBowlForm.x, vBowlForm.y);
 float bowlOpening = (1.0 - vBowlForm.y * 0.5) * uSceneDim;
 radiance *= bowlOpening;
 clearcoatRadiance *= bowlOpening;`);
-    // Sun behind a thin wall warms it from within. A light as broad as a
-    // ceiling leaves no sharp highlight.
+    // Sun behind a thin wall warms it from within.
     fragment = replaceOnce(fragment, "#include <lights_fragment_end>", `#include <lights_fragment_end>
-float bowlBacklight = max(dot(-bowlNormal, uSunDirection), 0.0) * (1.0 - vBowlForm.x) * sunGate(vBowlPoint * uRoomScale);
-reflectedLight.indirectDiffuse += lambert(vec3(1.0, 0.86, 0.68), uSunIrradiance * bowlBacklight * 0.10) * uSceneDim;
-float bowlHighlight = 1.0 - smoothstep(0.08, 0.20, uSunSoftness);
-reflectedLight.directSpecular *= bowlHighlight;
-clearcoatSpecularDirect *= bowlHighlight;`);
+float bowlBacklight = max(dot(-bowlNormal, SUN_DIRECTION), 0.0) * (1.0 - vBowlForm.x) * sunGate(vBowlPoint * uRoomScale);
+reflectedLight.indirectDiffuse += lambert(vec3(1.0, 0.86, 0.68), SUN_IRRADIANCE * bowlBacklight * 0.10) * uSceneDim;`);
     shader.fragmentShader = fragment;
   };
   material.customProgramCacheKey = () => "room-porcelain";

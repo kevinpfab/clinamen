@@ -74,7 +74,6 @@ export function createBowlCellMap() {
   return {
     texture: target.texture,
 
-    // Expects a transparent black clear color.
     update(bowls: BowlBody[]) {
       let count = 0;
       for (const bowl of bowls) {

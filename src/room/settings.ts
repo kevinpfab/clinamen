@@ -1,8 +1,11 @@
+import * as THREE from "three";
+
 // The light and materials of the hall: a white room in late afternoon, with
-// low sun through tall windows. Colors are linear RGB.
+// low sun through tall windows. Colors are linear RGB. The shaders see these as
+// constants; glsl.ts writes them out.
 export const roomSettings = {
-  // Points toward the sun; normalized on use.
-  sunDirection: [-0.84, 0.45, 0.3],
+  // Points toward the sun.
+  sunDirection: new THREE.Vector3(-0.84, 0.45, 0.3).normalize(),
   // Light arriving straight from the sun, and from everything else.
   sunIrradiance: [9.4, 7.0, 4.5],
   skyIrradiance: [0.95, 1.04, 1.16],

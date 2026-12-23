@@ -12,8 +12,8 @@ float windowPanes(vec2 zy, float blur) {
 }
 
 float sunGate(vec3 p) {
-  float t = (-13.0 - p.x) / uSunDirection.x;
-  vec3 h = p + uSunDirection * t;
+  float t = (-13.0 - p.x) / SUN_DIRECTION.x;
+  vec3 h = p + SUN_DIRECTION * t;
   return windowPanes(h.zy, 0.010 + abs(t) * 0.0045);
 }
 
@@ -53,13 +53,13 @@ vec3 roomRadiance(vec3 ro, vec3 rd, float blur) {
   float cornerY = 0.70 + 0.30 * smoothstep(0.0, 2.2, hit.y) * smoothstep(0.0, 2.0, 10.5 - hit.y + onCeiling * 9.0);
   float cornerX = 0.74 + 0.26 * smoothstep(0.0, 2.4, 13.0 - abs(hit.x) + onX * 9.0);
   float cornerZ = 0.74 + 0.26 * smoothstep(0.0, 2.4, 19.0 - abs(hit.z - 2.0) + onZ * 9.0);
-  float sun = max(dot(normal, uSunDirection), 0.0) * sunGate(hit + normal * 0.02);
+  float sun = max(dot(normal, SUN_DIRECTION), 0.0) * sunGate(hit + normal * 0.02);
   float glimmer = poolGlimmer(vec2(along, up));
   float glimmerReach = onCeiling * exp(-dot(hit.xz, hit.xz) * 0.010) + (1.0 - onCeiling) * exp(-max(hit.y, 0.0) * 0.16) * 0.7;
-  vec3 light = uSkyIrradiance * reach * facingWindows * cornerY * cornerX * cornerZ
-    + uSunIrradiance * sun
-    + uSunIrradiance * vec3(0.80, 0.96, 0.92) * glimmer * glimmerReach * 0.055
-    + uSunIrradiance * vec3(1.0, 0.80, 0.58) * 0.040 * cornerY;
+  vec3 light = SKY_IRRADIANCE * reach * facingWindows * cornerY * cornerX * cornerZ
+    + SUN_IRRADIANCE * sun
+    + SUN_IRRADIANCE * vec3(0.80, 0.96, 0.92) * glimmer * glimmerReach * 0.055
+    + SUN_IRRADIANCE * vec3(1.0, 0.80, 0.58) * 0.040 * cornerY;
   vec3 wall = lambert(plaster, light);
 
   float reveal = onWindows * band((fract(hit.z / 5.4 + 0.5) - 0.5) * 5.4, -1.95, 1.95, 0.02 + footprint)

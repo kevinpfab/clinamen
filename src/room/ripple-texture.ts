@@ -11,7 +11,6 @@ export function createRippleTexture() {
     texels[i * 4] = THREE.DataUtils.toHalfFloat(slopes[i * 2]);
     texels[i * 4 + 1] = THREE.DataUtils.toHalfFloat(slopes[i * 2 + 1]);
     texels[i * 4 + 2] = THREE.DataUtils.toHalfFloat(light[i]);
-    texels[i * 4 + 3] = THREE.DataUtils.toHalfFloat(1);
   }
 
   const texture = new THREE.DataTexture(
