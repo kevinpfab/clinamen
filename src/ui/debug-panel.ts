@@ -1,3 +1,4 @@
+import "./debug.css";
 import * as THREE from "three";
 import { isMobilePerformanceTarget } from "../config";
 

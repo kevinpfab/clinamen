@@ -1,0 +1,147 @@
+/* Styles for the tools that exist only in development. */
+.fps-counter {
+  position: fixed;
+  z-index: 4;
+  right: 12px;
+  bottom: 12px;
+  min-width: 58px;
+  min-height: 30px;
+  padding: 5px 7px;
+  border: 1px solid rgb(255 255 255 / 36%);
+  border-radius: 6px;
+  color: #07344a;
+  background: rgb(255 255 255 / 68%);
+  box-shadow: 0 8px 18px rgb(0 36 64 / 14%);
+  appearance: none;
+  display: grid;
+  gap: 0;
+  font: 700 11px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-align: right;
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fps-counter.is-expanded {
+  width: min(268px, calc(100vw - 24px));
+  padding: 8px;
+  text-align: left;
+}
+
+.fps-counter:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.fps-counter__summary {
+  display: block;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fps-counter__details {
+  display: none;
+  gap: 5px;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid rgb(7 52 74 / 16%);
+}
+
+.fps-counter.is-expanded .fps-counter__details {
+  display: grid;
+}
+
+.fps-counter__metric {
+  display: grid;
+  grid-template-columns: minmax(78px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.fps-counter__metric-label {
+  overflow: hidden;
+  color: rgb(7 52 74 / 72%);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fps-counter__metric-value {
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.debug-panel {
+  position: fixed;
+  z-index: 3;
+  top: 14px;
+  left: 14px;
+  width: min(245px, calc(100vw - 28px));
+  padding: 12px;
+  border: 1px solid rgb(255 255 255 / 50%);
+  border-radius: 8px;
+  color: #07344a;
+  background: rgb(255 255 255 / 78%);
+  box-shadow: 0 16px 34px rgb(0 36 64 / 18%);
+  backdrop-filter: blur(16px);
+}
+
+.debug-panel__title {
+  margin-bottom: 10px;
+  font: 700 12px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+
+.debug-slider {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 11px;
+  font: 600 12px/1.2 Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+.debug-slider__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.debug-slider__value {
+  flex: 0 0 auto;
+  color: #0c617b;
+  font-variant-numeric: tabular-nums;
+}
+
+.debug-slider input {
+  width: 100%;
+  margin: 0;
+  accent-color: #007db4;
+}
+
+.debug-button {
+  width: 100%;
+  min-height: 34px;
+  border: 1px solid rgb(5 50 69 / 22%);
+  border-radius: 7px;
+  color: #ffffff;
+  background: #007db4;
+  font: 700 12px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.debug-button:hover {
+  background: #006d9d;
+}
+
+.debug-button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}

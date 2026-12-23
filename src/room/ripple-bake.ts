@@ -5,7 +5,7 @@ import { seededUnit } from "../core/math";
 // caustic threads appear where rays land together on the floor. Because both
 // come from the same waves, the glints on the surface and the threads beneath
 // it move as one.
-export type RippleTile = {
+type RippleTile = {
   slopes: Float32Array; // x, z slope per texel, scaled to unit RMS length
   light: Float32Array; // focused intensity per texel; the mean is 1
 };

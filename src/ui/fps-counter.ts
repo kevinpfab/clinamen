@@ -1,6 +1,6 @@
 import type { GpuTimingSnapshot } from "../core/gpu-timer";
 
-export type FpsCounterDiagnostics = {
+type FpsCounterDiagnostics = {
   rafDelta: number;
   approxFps: number;
   work: number;
@@ -20,7 +20,7 @@ export type FpsCounterDiagnostics = {
   };
 };
 
-export type FpsCounter = {
+type FpsCounter = {
   update: (now?: number, diagnostics?: FpsCounterDiagnostics) => void;
   destroy: () => void;
 };
