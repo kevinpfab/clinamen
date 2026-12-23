@@ -30,7 +30,7 @@ import { disposeWaveState, updateWaveState } from "./water/wave-state";
 import { disposeNoiseTexture } from "./water/noise-texture";
 import { BasinAudio } from "./audio/basin-audio";
 import { EventBus, type BasinEvents } from "./core/events";
-import { ResolutionGovernor } from "./core/resolution-governor";
+import { getMinPixelRatio, ResolutionGovernor } from "./core/resolution-governor";
 import { createFrameDiagnostics } from "./core/frame-diagnostics";
 import { BowlSystem } from "./bowls/system";
 import { createPointerController, type PointerController } from "./input/pointer-controller";
@@ -67,10 +67,20 @@ function applyResolution() {
   const pixelRatio = Math.min(
     window.devicePixelRatio,
     rendererPixelRatioLimit,
-    resolutionGovernor.cap,
+    Math.max(resolutionGovernor.cap, getMinPixelRatio(window.innerWidth, window.innerHeight)),
   );
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+// The black title skips most of its work, so only the lit hall shows what a
+// machine can hold.
+function governResolution(frameMs: number) {
+  if (waterUniforms.uSceneDim.value === 0) {
+    return false;
+  }
+  const minPixelRatio = getMinPixelRatio(window.innerWidth, window.innerHeight);
+  return resolutionGovernor.sample(frameMs, renderer.getPixelRatio(), minPixelRatio);
 }
 
 function updateWorldSize() {
@@ -151,7 +161,7 @@ function animate(now: DOMHighResTimeStamp) {
   const rafDelta = now - lastAnimationFrameAt;
   lastAnimationFrameAt = now;
   // Resizing clears the canvas, so it has to happen before this frame draws.
-  if (resolutionGovernor.sample(rafDelta, renderer.getPixelRatio())) {
+  if (governResolution(rafDelta)) {
     applyResolution();
   }
   diagnostics?.beginFrame(now, rafDelta);
