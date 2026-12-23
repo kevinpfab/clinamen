@@ -74,6 +74,59 @@ body::after {
   }
 }
 
+/* Shade for the words that lie on the picture, so a window or a sun bar can
+   pass behind them: even under the words, then a slow fall, so no edge shows. */
+#app::before,
+#app::after {
+  content: "";
+  position: fixed;
+  z-index: 2;
+  background: radial-gradient(
+    var(--shape),
+    rgb(var(--shade)),
+    rgb(var(--shade) / 92%) 20%,
+    rgb(var(--shade) / 82%) 30%,
+    rgb(var(--shade) / 66%) 40%,
+    rgb(var(--shade) / 32%) 60%,
+    rgb(var(--shade) / 9%) 80%,
+    rgb(var(--shade) / 0%)
+  );
+  pointer-events: none;
+}
+
+/* Behind the corner notation. "darken" dims only what is brighter than the
+   shade, so the wall behind the resting view hardly changes. It has to blend
+   with the canvas, which the control's own elements can't. */
+#app::before {
+  --shade: 72 69 67;
+  --shape: 390px 195px at calc(100% - env(safe-area-inset-right) - 80px)
+    calc(env(safe-area-inset-top) + 65px);
+  top: 0;
+  right: 0;
+  width: calc(env(safe-area-inset-right) + 470px);
+  height: calc(env(safe-area-inset-top) + 260px);
+  opacity: 0.95;
+  mix-blend-mode: darken;
+}
+
+/* Behind the attribution: the vignette's own color, which leaves the water
+   its blue and the floor its gold. */
+#app::after {
+  --shade: 1 8 13;
+  --shape: 430px 75px at 50% calc(100% - env(safe-area-inset-bottom) - 21px);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(env(safe-area-inset-bottom) + 96px);
+  opacity: 0.56;
+  transition: opacity 1.8s ease;
+}
+
+/* Blue-black is not black: the title stays without it. */
+body.is-intro #app::after {
+  opacity: 0;
+}
+
 /* Shown for no-JS visitors (<noscript>) or when the scene fails to start
    (revealed by main.ts). A calm full-frame message over the pool black. */
 .basin-fallback {
@@ -107,11 +160,10 @@ body::after {
   max-width: min(520px, calc(100vw - 32px));
   margin: 0;
   transform: translateX(-50%);
-  color: rgb(255 255 255 / 72%);
+  color: rgb(240 245 246);
   font: 500 11px/1.35 Inter, ui-sans-serif, system-ui, sans-serif;
   letter-spacing: 0;
   text-align: center;
-  text-shadow: 0 1px 9px rgb(0 36 64 / 34%);
   pointer-events: none;
   user-select: none;
   transition: opacity 1.8s ease;
@@ -194,7 +246,7 @@ body.is-intro .basin-attribution {
   bottom: calc(env(safe-area-inset-bottom) + 26px);
   margin: 0;
   transform: translateX(-50%);
-  color: rgb(210 223 228 / 44%);
+  color: rgb(210 223 228 / 56%);
   font: 500 10.5px/1.5 Inter, ui-sans-serif, system-ui, sans-serif;
   letter-spacing: 0.3em;
   padding-left: 0.3em;
@@ -222,20 +274,19 @@ body.is-intro .basin-attribution {
 }
 
 .basin-control__button {
+  position: relative;
   display: grid;
   place-items: center;
   min-width: 36px;
   min-height: 32px;
   padding: 0;
   border: 0;
-  color: rgb(233 240 242 / 30%);
+  color: rgb(216 223 226);
   background: transparent;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    color 240ms ease,
-    text-shadow 240ms ease;
+  transition: color 240ms ease;
 }
 
 .basin-control__button--flow {
@@ -248,18 +299,25 @@ body.is-intro .basin-attribution {
   letter-spacing: 0.08em;
 }
 
-.basin-control__button:hover {
-  color: rgb(233 240 242 / 62%);
+.basin-control__button:hover,
+.basin-control__button.is-active {
+  color: rgb(240 245 246);
 }
 
-.basin-control__button.is-active {
-  color: rgb(233 240 242 / 88%);
-  text-shadow: 0 0 14px rgb(150 200 215 / 35%);
+/* A waterline under the glyph in use. */
+.basin-control__button.is-active::after {
+  content: "";
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  width: 14px;
+  border-bottom: 1px solid;
+  transform: translateX(-50%);
 }
 
 .basin-control__button:focus-visible {
-  outline: 1px solid rgb(233 240 242 / 70%);
-  outline-offset: 3px;
+  outline: 1px solid rgb(240 245 246);
+  outline-offset: -1px;
   border-radius: 4px;
 }
 
@@ -268,7 +326,7 @@ body.is-intro .basin-attribution {
 .basin-control__whisper {
   margin: 6px 0 0;
   min-height: 13px;
-  color: rgb(213 226 231 / 50%);
+  color: rgb(240 245 246);
   font: 500 10px/1.3 Inter, ui-sans-serif, system-ui, sans-serif;
   letter-spacing: 0.3em;
   text-transform: lowercase;
