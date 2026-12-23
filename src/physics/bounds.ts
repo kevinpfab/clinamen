@@ -9,41 +9,11 @@ export type CircularBoundaryContactInput = {
   impactSpeedFloor: number;
 };
 
-export type CircularBoundaryContact = {
-  hit: boolean;
-  normalX: number;
-  normalZ: number;
-  nextX: number;
-  nextZ: number;
-  nextVx: number;
-  nextVz: number;
-  outwardSpeed: number;
-  impactMomentum: number;
-  impactStrength: number;
-  shouldEmitImpact: boolean;
-};
-
 const epsilon = 0.0001;
 
-export function resolveCircularBoundaryContact(input: CircularBoundaryContactInput): CircularBoundaryContact {
+// Call only for a center that is past its limit.
+export function resolveCircularBoundaryContact(input: CircularBoundaryContactInput) {
   const distance = Math.hypot(input.x, input.z);
-
-  if (distance <= input.centerLimit) {
-    return {
-      hit: false,
-      normalX: 0,
-      normalZ: 0,
-      nextX: input.x,
-      nextZ: input.z,
-      nextVx: input.vx,
-      nextVz: input.vz,
-      outwardSpeed: 0,
-      impactMomentum: 0,
-      impactStrength: 0,
-      shouldEmitImpact: false,
-    };
-  }
-
   const normalX = distance > epsilon ? input.x / distance : 1;
   const normalZ = distance > epsilon ? input.z / distance : 0;
   const outwardSpeed = input.vx * normalX + input.vz * normalZ;
@@ -61,14 +31,12 @@ export function resolveCircularBoundaryContact(input: CircularBoundaryContactInp
   }
 
   return {
-    hit: true,
     normalX,
     normalZ,
     nextX: normalX * input.centerLimit,
     nextZ: normalZ * input.centerLimit,
     nextVx,
     nextVz,
-    outwardSpeed,
     impactMomentum,
     impactStrength,
     shouldEmitImpact: outwardSpeed > input.impactSpeedFloor && impactStrength > 0,

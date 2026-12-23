@@ -4,8 +4,7 @@ export type BowlCollisionBody = {
   z: number;
   vx: number;
   vz: number;
-  massRadius: number;
-  contactRadius: number;
+  radius: number;
   inverseMass: number;
 };
 
@@ -31,8 +30,6 @@ export type BowlCollisionEvent = {
   contactZ: number;
   normalX: number;
   normalZ: number;
-  overlap: number;
-  relativeSpeed: number;
   closingSpeed: number;
   impactMomentum: number;
   strength: number;
@@ -49,12 +46,11 @@ export const DEFAULT_BOWL_COLLISION_SETTINGS: BowlCollisionSettings = {
   impactSpeedFloor: 0.004,
 };
 
-const bowlContactRadiusScale = 1.0;
 const epsilon = 0.000001;
 
-export function getBowlContactRadius(visualRadius: number) {
-  return Math.max(0.001, visualRadius * bowlContactRadiusScale);
-}
+// Points from a to b for the pair being resolved. Shared, because contacts are
+// resolved many times a frame.
+const normal = { x: 1, z: 0 };
 
 export function getBowlPairKey(aId: number, bId: number) {
   const minId = Math.min(aId, bId);
@@ -63,16 +59,12 @@ export function getBowlPairKey(aId: number, bId: number) {
   return (sum * (sum + 1)) / 2 + maxId;
 }
 
-export function getBowlPairImpactMomentum(
-  aMassRadius: number,
-  bMassRadius: number,
-  closingSpeed: number,
-) {
-  const reducedRadius = (aMassRadius * bMassRadius) / Math.max(aMassRadius + bMassRadius, epsilon);
+function getPairImpactMomentum(aRadius: number, bRadius: number, closingSpeed: number) {
+  const reducedRadius = (aRadius * bRadius) / Math.max(aRadius + bRadius, epsilon);
   return Math.max(0, closingSpeed) * reducedRadius;
 }
 
-export function getCollisionRippleStrength(
+function getImpactStrength(
   separatingSpeed: number,
   relativeSpeed: number,
   overlap: number,
@@ -82,6 +74,8 @@ export function getCollisionRippleStrength(
   return clamp(0.10 + Math.sqrt(Math.max(0, contactEnergy)) * 0.22, 0.10, 0.44);
 }
 
+// Returns the impacts that began this step. `now` has to advance between
+// calls: a pair not seen at `now` is no longer in contact.
 export function resolveBowlContacts(
   bodies: BowlCollisionBody[],
   contactStates: Map<number, BowlContactState>,
@@ -90,130 +84,95 @@ export function resolveBowlContacts(
 ) {
   const events: BowlCollisionEvent[] = [];
   const iterationCount = Math.max(1, Math.floor(settings.iterations));
+  const margin = settings.contactPadding + Math.max(0, settings.releaseDistance);
 
   for (let iteration = 0; iteration < iterationCount; iteration += 1) {
-    const emitEvents = iteration === 0;
-
     for (let i = 0; i < bodies.length; i += 1) {
+      const a = bodies[i];
       for (let j = i + 1; j < bodies.length; j += 1) {
-        const a = bodies[i];
         const b = bodies[j];
 
-        // Almost every pair is far apart. Reject those on squared distance
-        // before measureContact allocates; a pair past the release distance
-        // only needs its stale contact record forgotten.
+        // Almost every pair is far apart, so this test is most of the work.
         const dx = b.x - a.x;
         const dz = b.z - a.z;
-        const reach = getContactDistance(a, b, settings) + Math.max(0, settings.releaseDistance);
+        const reach = a.radius + b.radius + margin;
         if (dx * dx + dz * dz > reach * reach) {
-          if (emitEvents && contactStates.size > 0) {
-            contactStates.delete(getBowlPairKey(a.id, b.id));
+          continue;
+        }
+
+        const distance = Math.hypot(dx, dz);
+        const contactDistance = getContactDistance(a, b, settings);
+        const overlap = contactDistance - distance;
+        if (overlap <= 0) {
+          if (iteration === 0 && distance <= contactDistance + settings.releaseDistance) {
+            keepContact(contactStates, a, b, now);
           }
           continue;
         }
 
-        const contact = measureContact(a, b, settings);
-
-        if (emitEvents) {
-          updateContactState(events, contactStates, now, a, b, contact, settings);
+        setContactNormal(a, b, dx, dz, distance);
+        if (iteration === 0 && !keepContact(contactStates, a, b, now)) {
+          contactStates.set(getBowlPairKey(a.id, b.id), { lastSeenAt: now });
+          addImpact(events, a, b, overlap, settings);
         }
 
-        if (contact.overlap <= 0) {
-          continue;
-        }
-
-        resolvePenetration(a, b, contact.normalX, contact.normalZ, contact.overlap, settings);
-        resolveClosingVelocity(a, b, contact.normalX, contact.normalZ, settings);
+        resolvePenetration(a, b, overlap, settings);
+        resolveClosingVelocity(a, b, settings);
       }
     }
   }
 
+  contactStates.forEach((state, key) => {
+    if (state.lastSeenAt !== now) {
+      contactStates.delete(key);
+    }
+  });
   return events;
 }
 
-function updateContactState(
-  events: BowlCollisionEvent[],
+function keepContact(
   contactStates: Map<number, BowlContactState>,
-  now: number,
   a: BowlCollisionBody,
   b: BowlCollisionBody,
-  contact: ReturnType<typeof measureContact>,
-  settings: BowlCollisionSettings,
+  now: number,
 ) {
-  const key = getBowlPairKey(a.id, b.id);
-  const existing = contactStates.get(key);
-
-  if (contact.overlap > 0) {
-      if (existing) {
-        existing.lastSeenAt = now;
-      } else {
-        contactStates.set(key, { lastSeenAt: now });
-      }
-
-      if (!existing && contact.closingSpeed >= settings.impactSpeedFloor) {
-      events.push({
-        aId: a.id,
-        bId: b.id,
-        contactX: contact.contactX,
-        contactZ: contact.contactZ,
-        normalX: contact.normalX,
-        normalZ: contact.normalZ,
-        overlap: contact.overlap,
-        relativeSpeed: contact.relativeSpeed,
-        closingSpeed: contact.closingSpeed,
-        impactMomentum: getBowlPairImpactMomentum(a.massRadius, b.massRadius, contact.closingSpeed),
-        strength: getCollisionRippleStrength(
-          contact.separatingSpeed,
-          contact.relativeSpeed,
-          contact.overlap,
-        ),
-      });
-    }
-
-    return;
+  const state = contactStates.get(getBowlPairKey(a.id, b.id));
+  if (!state) {
+    return false;
   }
-
-  if (existing && contact.distance <= contact.contactDistance + settings.releaseDistance) {
-    existing.lastSeenAt = now;
-    return;
-  }
-
-  contactStates.delete(key);
+  state.lastSeenAt = now;
+  return true;
 }
 
-function measureContact(
+function addImpact(
+  events: BowlCollisionEvent[],
   a: BowlCollisionBody,
   b: BowlCollisionBody,
+  overlap: number,
   settings: BowlCollisionSettings,
 ) {
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  const distance = Math.hypot(dx, dz);
-  const { normalX, normalZ } = getContactNormal(a, b, dx, dz, distance);
-  const contactDistance = getContactDistance(a, b, settings);
-  const overlap = contactDistance - distance;
-  const relativeVelocityX = b.vx - a.vx;
-  const relativeVelocityZ = b.vz - a.vz;
-  const relativeSpeed = Math.hypot(relativeVelocityX, relativeVelocityZ);
-  const separatingSpeed = relativeVelocityX * normalX + relativeVelocityZ * normalZ;
+  const separatingSpeed = getSeparatingSpeed(a, b);
   const closingSpeed = Math.max(0, -separatingSpeed);
-  const aContactX = a.x + normalX * a.contactRadius;
-  const aContactZ = a.z + normalZ * a.contactRadius;
-  const bContactX = b.x - normalX * b.contactRadius;
-  const bContactZ = b.z - normalZ * b.contactRadius;
+  if (closingSpeed < settings.impactSpeedFloor) {
+    return;
+  }
 
-  return {
-    normalX,
-    normalZ,
-    distance,
-    contactDistance,
-    overlap,
-    relativeSpeed,
-    separatingSpeed,
-    closingSpeed,
+  const relativeSpeed = Math.hypot(b.vx - a.vx, b.vz - a.vz);
+  const aContactX = a.x + normal.x * a.radius;
+  const aContactZ = a.z + normal.z * a.radius;
+  const bContactX = b.x - normal.x * b.radius;
+  const bContactZ = b.z - normal.z * b.radius;
+  events.push({
+    aId: a.id,
+    bId: b.id,
     contactX: (aContactX + bContactX) * 0.5,
     contactZ: (aContactZ + bContactZ) * 0.5,
-  };
+    normalX: normal.x,
+    normalZ: normal.z,
+    closingSpeed,
+    impactMomentum: getPairImpactMomentum(a.radius, b.radius, closingSpeed),
+    strength: getImpactStrength(separatingSpeed, relativeSpeed, overlap),
+  });
 }
 
 function getContactDistance(
@@ -221,68 +180,54 @@ function getContactDistance(
   b: BowlCollisionBody,
   settings: BowlCollisionSettings,
 ) {
-  const sizeMismatch = Math.abs(a.massRadius - b.massRadius) / Math.max(a.massRadius + b.massRadius, epsilon);
-  const mismatchInset = Math.min(a.contactRadius, b.contactRadius) * sizeMismatch * settings.heightMismatchInset;
-  return a.contactRadius + b.contactRadius + settings.contactPadding - mismatchInset;
+  const sizeMismatch = Math.abs(a.radius - b.radius) / Math.max(a.radius + b.radius, epsilon);
+  const mismatchInset = Math.min(a.radius, b.radius) * sizeMismatch * settings.heightMismatchInset;
+  return a.radius + b.radius + settings.contactPadding - mismatchInset;
 }
 
 function resolvePenetration(
   a: BowlCollisionBody,
   b: BowlCollisionBody,
-  normalX: number,
-  normalZ: number,
   overlap: number,
   settings: BowlCollisionSettings,
 ) {
   const inverseMassSum = a.inverseMass + b.inverseMass;
-  if (inverseMassSum <= epsilon) {
-    return;
-  }
-
   const correction = Math.max(0, overlap - settings.contactSlop) * settings.correctionPercent;
-  if (correction <= 0) {
+  if (inverseMassSum <= epsilon || correction <= 0) {
     return;
   }
 
   const aShare = a.inverseMass / inverseMassSum;
   const bShare = b.inverseMass / inverseMassSum;
-  a.x -= normalX * correction * aShare;
-  a.z -= normalZ * correction * aShare;
-  b.x += normalX * correction * bShare;
-  b.z += normalZ * correction * bShare;
+  a.x -= normal.x * correction * aShare;
+  a.z -= normal.z * correction * aShare;
+  b.x += normal.x * correction * bShare;
+  b.z += normal.z * correction * bShare;
 }
 
 function resolveClosingVelocity(
   a: BowlCollisionBody,
   b: BowlCollisionBody,
-  normalX: number,
-  normalZ: number,
   settings: BowlCollisionSettings,
 ) {
   const inverseMassSum = a.inverseMass + b.inverseMass;
-  if (inverseMassSum <= epsilon) {
-    return;
-  }
-
-  const relativeVelocityX = b.vx - a.vx;
-  const relativeVelocityZ = b.vz - a.vz;
-  const separatingSpeed = relativeVelocityX * normalX + relativeVelocityZ * normalZ;
-  if (separatingSpeed >= 0) {
+  const separatingSpeed = getSeparatingSpeed(a, b);
+  if (inverseMassSum <= epsilon || separatingSpeed >= 0) {
     return;
   }
 
   const impulse = (-(1 + settings.restitution) * separatingSpeed) / inverseMassSum;
-  if (a.inverseMass > 0) {
-    a.vx -= normalX * impulse * a.inverseMass;
-    a.vz -= normalZ * impulse * a.inverseMass;
-  }
-  if (b.inverseMass > 0) {
-    b.vx += normalX * impulse * b.inverseMass;
-    b.vz += normalZ * impulse * b.inverseMass;
-  }
+  a.vx -= normal.x * impulse * a.inverseMass;
+  a.vz -= normal.z * impulse * a.inverseMass;
+  b.vx += normal.x * impulse * b.inverseMass;
+  b.vz += normal.z * impulse * b.inverseMass;
 }
 
-function getContactNormal(
+function getSeparatingSpeed(a: BowlCollisionBody, b: BowlCollisionBody) {
+  return (b.vx - a.vx) * normal.x + (b.vz - a.vz) * normal.z;
+}
+
+function setContactNormal(
   a: BowlCollisionBody,
   b: BowlCollisionBody,
   dx: number,
@@ -290,27 +235,24 @@ function getContactNormal(
   distance: number,
 ) {
   if (distance > epsilon) {
-    return {
-      normalX: dx / distance,
-      normalZ: dz / distance,
-    };
+    normal.x = dx / distance;
+    normal.z = dz / distance;
+    return;
   }
 
+  // Stacked bowls part along their motion, or in a fixed direction at rest.
   const relativeVelocityX = b.vx - a.vx;
   const relativeVelocityZ = b.vz - a.vz;
   const relativeSpeed = Math.hypot(relativeVelocityX, relativeVelocityZ);
   if (relativeSpeed > epsilon) {
-    return {
-      normalX: relativeVelocityX / relativeSpeed,
-      normalZ: relativeVelocityZ / relativeSpeed,
-    };
+    normal.x = relativeVelocityX / relativeSpeed;
+    normal.z = relativeVelocityZ / relativeSpeed;
+    return;
   }
 
   const angle = ((a.id * 12.9898 + b.id * 78.233) % 1) * Math.PI * 2;
-  return {
-    normalX: Math.cos(angle),
-    normalZ: Math.sin(angle),
-  };
+  normal.x = Math.cos(angle);
+  normal.z = Math.sin(angle);
 }
 
 function clamp(value: number, min: number, max: number) {

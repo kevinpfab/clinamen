@@ -193,7 +193,7 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
       for (let j = i + 1; j < bowls.length; j += 1) {
         const a = bowls[i];
         const b = bowls[j];
-        const gap = a.contactRadius + b.contactRadius + 0.06;
+        const gap = a.radius + b.radius + 0.06;
         const dx = b.mesh.position.x - a.mesh.position.x;
         const dz = b.mesh.position.z - a.mesh.position.z;
         const distance = Math.hypot(dx, dz);
@@ -297,7 +297,7 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
       hero.mesh.position.y + getBowlRimY(hero.radius),
       hero.mesh.position.z,
     );
-    heroRim.rotation.set(hero.visual.rotation.x, hero.mesh.rotation.y, hero.visual.rotation.z);
+    heroRim.rotation.copy(hero.mesh.rotation);
     heroRim.scale.setScalar(hero.radius);
     const resonance = hero.resonance;
     const uniforms = (heroRim.material as THREE.ShaderMaterial).uniforms;
@@ -305,7 +305,7 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
       resonance.age,
       resonance.lifetime,
       resonance.strength,
-      resonance.toneRatio,
+      hero.toneRatio,
     );
     uniforms.uRimImpactDirection.value.copy(resonance.impactDirection);
   }
@@ -555,8 +555,8 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
         const sinceHit = time - lastStrikeAt;
         if (sinceHit < strikeShudderDuration) {
           const decay = Math.exp(-sinceHit * 3.4) * 0.05;
-          hero.visual.rotation.z = Math.sin(sinceHit * 44) * decay;
-          hero.visual.rotation.x = Math.sin(sinceHit * 37 + 1.3) * decay * 0.64;
+          hero.mesh.rotation.z = Math.sin(sinceHit * 44) * decay;
+          hero.mesh.rotation.x = Math.sin(sinceHit * 37 + 1.3) * decay * 0.64;
         }
       }
 

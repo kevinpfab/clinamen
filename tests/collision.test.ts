@@ -14,8 +14,7 @@ function body(overrides: Partial<BowlCollisionBody>): BowlCollisionBody {
     z: 0,
     vx: 0,
     vz: 0,
-    massRadius: 0.5,
-    contactRadius: 0.5,
+    radius: 0.5,
     inverseMass: 1,
     ...overrides,
   };

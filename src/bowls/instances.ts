@@ -8,12 +8,8 @@ import {
 } from "./geometry";
 import { createBowlResonanceMaterial } from "./materials";
 
-type InstancedFloatAttribute = THREE.InstancedBufferAttribute;
-
 const bowlMatrix = new THREE.Matrix4();
-const bowlPosition = new THREE.Vector3();
 const bowlScale = new THREE.Vector3();
-const bowlRotation = new THREE.Euler();
 const bowlQuaternion = new THREE.Quaternion();
 
 function createInstancedFloatAttribute(
@@ -28,43 +24,30 @@ function createInstancedFloatAttribute(
   return attribute;
 }
 
-function setBowlMatrix(
-  mesh: THREE.InstancedMesh,
-  index: number,
-  bowl: BowlBody,
-  y: number,
-) {
-  bowlPosition.set(bowl.mesh.position.x, y, bowl.mesh.position.z);
-  bowlRotation.set(bowl.visual.rotation.x, bowl.mesh.rotation.y, bowl.visual.rotation.z);
-  bowlQuaternion.setFromEuler(bowlRotation);
-  bowlScale.setScalar(bowl.radius);
-  bowlMatrix.compose(bowlPosition, bowlQuaternion, bowlScale);
-  mesh.setMatrixAt(index, bowlMatrix);
-}
-
+// Draws every bowl as an instance of one shell, and a flare on the rim of each
+// bowl that is ringing.
 export class BowlInstanceRenderer {
-  readonly shells: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
-  readonly rims: THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-
   readonly objects: THREE.Object3D[];
 
-  private readonly toneRatios: InstancedFloatAttribute;
-  private readonly pulseEnvelopes: InstancedFloatAttribute;
-  private readonly shellImpactDirections: InstancedFloatAttribute;
-  private readonly rimPulses: InstancedFloatAttribute;
-  private readonly rimImpactDirections: InstancedFloatAttribute;
+  private readonly shells: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
+  private readonly rims: THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly pulseEnvelopes: THREE.InstancedBufferAttribute;
+  private readonly shellImpactDirections: THREE.InstancedBufferAttribute;
+  private readonly rimPulses: THREE.InstancedBufferAttribute;
+  private readonly rimImpactDirections: THREE.InstancedBufferAttribute;
+  private wasRinging = false;
 
   // The room lights the porcelain, so it owns the material.
-  constructor(count: number, porcelain: THREE.MeshPhysicalMaterial) {
-    const capacity = Math.max(1, count);
+  constructor(bowls: BowlBody[], porcelain: THREE.MeshPhysicalMaterial) {
+    const count = bowls.length;
     const shellGeometry = createInstancedBowlShellGeometry();
-    this.toneRatios = createInstancedFloatAttribute(shellGeometry, "aBowlToneRatio", 1, capacity);
-    this.pulseEnvelopes = createInstancedFloatAttribute(shellGeometry, "aBowlPulseEnvelope", 1, capacity);
-    this.shellImpactDirections = createInstancedFloatAttribute(shellGeometry, "aBowlImpactDirection", 2, capacity);
+    const toneRatios = new Float32Array(bowls.map((bowl) => bowl.toneRatio));
+    shellGeometry.setAttribute("aBowlToneRatio", new THREE.InstancedBufferAttribute(toneRatios, 1));
+    this.pulseEnvelopes = createInstancedFloatAttribute(shellGeometry, "aBowlPulseEnvelope", 1, count);
+    this.shellImpactDirections = createInstancedFloatAttribute(shellGeometry, "aBowlImpactDirection", 2, count);
 
-    this.shells = new THREE.InstancedMesh(shellGeometry, porcelain, capacity);
+    this.shells = new THREE.InstancedMesh(shellGeometry, porcelain, count);
     this.shells.name = "Instanced porcelain bowls";
-    this.shells.count = count;
     this.shells.frustumCulled = false;
     // Draw porcelain before the other opaque layers so the early depth test
     // rejects the water and floor pixels hidden beneath it.
@@ -72,16 +55,11 @@ export class BowlInstanceRenderer {
     this.shells.layers.enable(mirrorLayer);
 
     const rimGeometry = createInstancedBowlRimGeometry();
-    this.rimPulses = createInstancedFloatAttribute(rimGeometry, "aRimPulse", 4, capacity);
-    this.rimImpactDirections = createInstancedFloatAttribute(rimGeometry, "aRimImpactDirection", 2, capacity);
+    this.rimPulses = createInstancedFloatAttribute(rimGeometry, "aRimPulse", 4, count);
+    this.rimImpactDirections = createInstancedFloatAttribute(rimGeometry, "aRimImpactDirection", 2, count);
 
-    this.rims = new THREE.InstancedMesh(
-      rimGeometry,
-      createBowlResonanceMaterial(),
-      capacity,
-    );
+    this.rims = new THREE.InstancedMesh(rimGeometry, createBowlResonanceMaterial(), count);
     this.rims.name = "Instanced bowl impulse rims";
-    this.rims.count = count;
     this.rims.frustumCulled = false;
     this.rims.renderOrder = 7;
 
@@ -89,55 +67,69 @@ export class BowlInstanceRenderer {
   }
 
   update(bowls: BowlBody[]) {
-    this.shells.count = bowls.length;
-    this.rims.count = bowls.length;
+    let ringing = false;
+    let flareCount = 0;
 
-    for (const bowl of bowls) {
-      const index = bowl.instanceIndex;
-      const resonance = bowl.resonance;
+    for (let i = 0; i < bowls.length; i += 1) {
+      const bowl = bowls[i];
+      const { resonance } = bowl;
+      bowlQuaternion.setFromEuler(bowl.mesh.rotation);
+      bowlScale.setScalar(bowl.radius);
+      bowlMatrix.compose(bowl.mesh.position, bowlQuaternion, bowlScale);
+      this.shells.setMatrixAt(i, bowlMatrix);
+      this.pulseEnvelopes.setX(i, resonance.envelope);
 
-      setBowlMatrix(this.shells, index, bowl, bowl.mesh.position.y);
-      setBowlMatrix(this.rims, index, bowl, bowl.mesh.position.y + getBowlRimY(bowl.radius));
+      if (resonance.strength <= 0) {
+        continue;
+      }
 
-      this.toneRatios.setX(index, bowl.toneRatio);
-      this.pulseEnvelopes.setX(index, resonance.envelope);
-      this.shellImpactDirections.setXY(
-        index,
-        resonance.impactDirection.x,
-        resonance.impactDirection.y,
-      );
-      // The intro renders the hero's rim flare with a dedicated high-res mesh;
-      // zero this bowl's instanced strength so the two don't stack.
+      ringing = true;
+      const { impactDirection } = resonance;
+      this.shellImpactDirections.setXY(i, impactDirection.x, impactDirection.y);
+      if (bowl.rimFlareSuppressed) {
+        continue;
+      }
+
+      bowlMatrix.elements[13] += getBowlRimY(bowl.radius);
+      this.rims.setMatrixAt(flareCount, bowlMatrix);
       this.rimPulses.setXYZW(
-        index,
+        flareCount,
         resonance.age,
         resonance.lifetime,
-        bowl.rimFlareSuppressed ? 0 : resonance.strength,
-        resonance.toneRatio,
+        resonance.strength,
+        bowl.toneRatio,
       );
-      this.rimImpactDirections.setXY(
-        index,
-        resonance.impactDirection.x,
-        resonance.impactDirection.y,
-      );
+      this.rimImpactDirections.setXY(flareCount, impactDirection.x, impactDirection.y);
+      flareCount += 1;
     }
 
     this.shells.instanceMatrix.needsUpdate = true;
-    this.rims.instanceMatrix.needsUpdate = true;
-    this.toneRatios.needsUpdate = true;
-    this.pulseEnvelopes.needsUpdate = true;
-    this.shellImpactDirections.needsUpdate = true;
-    this.rimPulses.needsUpdate = true;
-    this.rimImpactDirections.needsUpdate = true;
+
+    // One more upload after the last pulse returns the glaze to rest.
+    if (ringing || this.wasRinging) {
+      this.pulseEnvelopes.needsUpdate = true;
+      this.shellImpactDirections.needsUpdate = true;
+    }
+    this.wasRinging = ringing;
+
+    // A count of zero still compiles the flare's shader on the first frame, so
+    // the first collision doesn't have to.
+    this.rims.count = flareCount;
+    if (flareCount === 0) {
+      return;
+    }
+    for (const attribute of [this.rims.instanceMatrix, this.rimPulses, this.rimImpactDirections]) {
+      attribute.clearUpdateRanges();
+      attribute.addUpdateRange(0, flareCount * attribute.itemSize);
+      attribute.needsUpdate = true;
+    }
   }
 
   dispose() {
+    this.shells.dispose();
     this.shells.geometry.dispose();
+    this.rims.dispose();
     this.rims.geometry.dispose();
     this.rims.material.dispose();
   }
-}
-
-export function createBowlInstanceRenderer(count: number, porcelain: THREE.MeshPhysicalMaterial) {
-  return new BowlInstanceRenderer(count, porcelain);
 }

@@ -12,7 +12,6 @@ import { pseudoRandom } from "../core/math";
 import { scene } from "../core/stage";
 import { getWaterSurfaceRadius } from "../core/world";
 import {
-  getBowlContactRadius,
   resolveBowlContacts,
   type BowlCollisionBody,
   type BowlCollisionEvent,
@@ -21,7 +20,7 @@ import {
 import { resolveCircularBoundaryContact } from "../physics/bounds";
 import { sampleBasinCurrent, type BasinCurrentSample } from "../physics/flow";
 import type { BowlBody } from "./types";
-import { createBowlInstanceRenderer, type BowlInstanceRenderer } from "./instances";
+import { BowlInstanceRenderer } from "./instances";
 import { bowlResonancePulseLifetime } from "./materials";
 import { triggerBowlResonance, updateBowlResonance } from "./resonance";
 import {
@@ -43,13 +42,7 @@ export class BowlSystem {
   private bowlInstances: BowlInstanceRenderer | null = null;
   private readonly contactStates = new Map<number, BowlContactState>();
   private readonly collisionBodies: BowlCollisionBody[] = [];
-  private readonly currentSample: BasinCurrentSample = {
-    x: 0,
-    y: 0,
-    energy: 0,
-    centerChannel: 0,
-    rimChannel: 0,
-  };
+  private readonly currentSample: BasinCurrentSample = { x: 0, y: 0, energy: 0 };
   private readonly currentVelocity = new THREE.Vector2();
 
   constructor(
@@ -69,6 +62,8 @@ export class BowlSystem {
     this.disposeInstances();
     this.contactStates.clear();
     this.bowlsInternal = this.createBowls();
+    this.bowlInstances = new BowlInstanceRenderer(this.bowlsInternal, this.porcelain);
+    scene.add(...this.bowlInstances.objects);
   }
 
   dispose() {
@@ -80,12 +75,14 @@ export class BowlSystem {
 
   update(delta: number, elapsed: number, draggedBowl: BowlBody | null) {
     const poolRadius = getWaterSurfaceRadius();
+    const drag = Math.pow(0.9984, delta * 60);
 
     for (const bowl of this.bowlsInternal) {
       bowl.mesh.position.y = getBowlPlaneY(bowl.radius)
         - bowlEmergenceDepth * (1 - bowl.emergence);
-      bowl.visual.rotation.x = 0;
-      bowl.visual.rotation.z = 0;
+      // Bowls float level; the intro may tilt one after this.
+      bowl.mesh.rotation.x = 0;
+      bowl.mesh.rotation.z = 0;
 
       if (this.frozen) {
         bowl.mesh.rotation.y += bowl.angularVelocity * delta * 0.30;
@@ -105,7 +102,8 @@ export class BowlSystem {
       bowl.momentumStrength = Math.max(0, bowl.momentumStrength - delta * bowlMomentumDecayRate);
       const momentum = bowl.momentumStrength * bowl.momentumStrength;
       const current = sampleBasinCurrent(
-        { x: bowl.mesh.position.x, y: bowl.mesh.position.z },
+        bowl.mesh.position.x,
+        bowl.mesh.position.z,
         poolRadius,
         bowl.radius,
         elapsed,
@@ -129,7 +127,7 @@ export class BowlSystem {
         bowl.velocity.multiplyScalar(THREE.MathUtils.lerp(1, targetSpeed / speed, speedTrim));
       }
 
-      bowl.velocity.multiplyScalar(Math.pow(0.9984, delta * 60));
+      bowl.velocity.multiplyScalar(drag);
       bowl.mesh.position.x += bowl.velocity.x * delta * velocityWorldScale;
       bowl.mesh.position.z += bowl.velocity.y * delta * velocityWorldScale;
       bowl.mesh.rotation.y += bowl.angularVelocity * delta;
@@ -215,20 +213,22 @@ export class BowlSystem {
   }
 
   keepInsideBounds(bowl: BowlBody, restitution = 0.76) {
+    const centerLimit = getBowlCenterLimit(bowl.radius);
+    const { x, z } = bowl.mesh.position;
+    if (Math.hypot(x, z) <= centerLimit) {
+      return;
+    }
+
     const contact = resolveCircularBoundaryContact({
-      x: bowl.mesh.position.x,
-      z: bowl.mesh.position.z,
+      x,
+      z,
       vx: bowl.velocity.x,
       vz: bowl.velocity.y,
       radius: bowl.radius,
-      centerLimit: getBowlCenterLimit(bowl.radius),
+      centerLimit,
       restitution,
       impactSpeedFloor: bowlCollisionSettings.impactSpeedFloor,
     });
-
-    if (!contact.hit) {
-      return;
-    }
 
     bowl.mesh.position.x = contact.nextX;
     bowl.mesh.position.z = contact.nextZ;
@@ -266,37 +266,27 @@ export class BowlSystem {
 
   private createBowls(): BowlBody[] {
     const bodies: BowlBody[] = [];
-    const instances = createBowlInstanceRenderer(simulationSettings.bowlCount, this.porcelain);
 
     for (let i = 0; i < simulationSettings.bowlCount; i += 1) {
       const radius = getBowlRadius(i, simulationSettings.bowlCount);
-      const contactRadius = getBowlContactRadius(radius);
-      const mesh = new THREE.Object3D();
-      const visual = new THREE.Object3D();
       const angle = i * 2.399963229728653;
       const position = this.findInitialPosition(radius, bodies, i);
-      mesh.position.x = position.x;
-      mesh.position.y = getBowlPlaneY(radius);
-      mesh.position.z = position.y;
-      mesh.rotation.y = angle;
-
       const speed = 0.095 - radius * 0.030;
       const direction = angle + Math.PI * 0.5 + (i % 3) * 0.25;
       bodies.push({
         id: i,
-        instanceIndex: i,
-        mesh,
-        visual,
+        mesh: {
+          position: new THREE.Vector3(position.x, getBowlPlaneY(radius), position.y),
+          rotation: new THREE.Euler(0, angle, 0),
+        },
         resonance: {
           age: bowlResonancePulseLifetime,
           lifetime: bowlResonancePulseLifetime,
           strength: 0,
-          toneRatio: getToneRatio(radius),
           impactDirection: new THREE.Vector2(1, 0),
           envelope: 0,
         },
         radius,
-        contactRadius,
         toneRatio: getToneRatio(radius),
         velocity: new THREE.Vector2(Math.cos(direction), Math.sin(direction)).multiplyScalar(speed),
         emergence: 1,
@@ -307,15 +297,11 @@ export class BowlSystem {
       });
     }
 
-    scene.add(...instances.objects);
-    instances.update(bodies);
-    this.bowlInstances = instances;
     return bodies;
   }
 
   private findInitialPosition(radius: number, existingBodies: BowlBody[], index: number) {
     const centerLimit = getBowlCenterLimit(radius);
-    const contactRadius = getBowlContactRadius(radius);
 
     for (let attempt = 0; attempt < 180; attempt += 1) {
       const angle = pseudoRandom(index * 71.3 + attempt * 13.7 + 0.19) * Math.PI * 2;
@@ -325,7 +311,7 @@ export class BowlSystem {
       const fits = existingBodies.every((body) => {
         const dx = body.mesh.position.x - x;
         const dz = body.mesh.position.z - z;
-        return Math.hypot(dx, dz) > body.contactRadius + contactRadius + 0.06;
+        return Math.hypot(dx, dz) > body.radius + radius + 0.06;
       });
 
       if (fits) {
@@ -362,8 +348,7 @@ export class BowlSystem {
         z: 0,
         vx: 0,
         vz: 0,
-        massRadius: 0,
-        contactRadius: 0,
+        radius: 0,
         inverseMass: 0,
       };
       body.id = bowl.id;
@@ -371,8 +356,7 @@ export class BowlSystem {
       body.z = bowl.mesh.position.z;
       body.vx = bowl.velocity.x;
       body.vz = bowl.velocity.y;
-      body.massRadius = bowl.radius;
-      body.contactRadius = bowl.contactRadius;
+      body.radius = bowl.radius;
       body.inverseMass = draggedBowl === bowl || bowl.emergence < 1
         ? 0
         : 1 / Math.max(bowl.radius, 0.001);

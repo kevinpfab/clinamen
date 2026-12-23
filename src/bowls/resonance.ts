@@ -1,13 +1,12 @@
 import * as THREE from "three";
-import {
-  bowlResonancePulseLifetime,
-} from "./materials";
+import { bowlResonancePulseLifetime } from "./materials";
 import { bowlImpactAnimationSpeed } from "../config";
 import type { BowlBody, BowlResonanceVisual } from "./types";
 
 // Drives the per-bowl resonance pulse. The render layer reads this state into
 // per-instance attributes for the rim flare and porcelain warmth.
 const bowlImpactYAxis = new THREE.Vector3(0, 1, 0);
+
 function getBowlResonanceEnvelope(age: number, lifetime: number, strength: number) {
   const progress = THREE.MathUtils.clamp(age / Math.max(lifetime, 0.001), 0, 1);
   const attack = THREE.MathUtils.smoothstep(age, 0, 0.045);
@@ -41,7 +40,6 @@ export function triggerBowlResonance(bowl: BowlBody, strength: number, direction
   resonance.age = 0;
   resonance.lifetime = (bowlResonancePulseLifetime + visualStrength * 0.12) / bowlImpactAnimationSpeed;
   resonance.strength = visualStrength;
-  resonance.toneRatio = bowl.toneRatio;
   resonance.envelope = 0;
   resonance.impactDirection.copy(localDirection);
 }
@@ -59,7 +57,10 @@ export function updateBowlResonance(delta: number, bowls: BowlBody[]) {
       continue;
     }
 
-    const envelope = getBowlResonanceEnvelope(resonance.age, resonance.lifetime, resonance.strength);
-    resonance.envelope = envelope;
+    resonance.envelope = getBowlResonanceEnvelope(
+      resonance.age,
+      resonance.lifetime,
+      resonance.strength,
+    );
   }
 }

@@ -14,7 +14,6 @@ describe("resolveCircularBoundaryContact", () => {
       impactSpeedFloor: 0.001,
     });
 
-    expect(contact.hit).toBe(true);
     expect(contact.shouldEmitImpact).toBe(false);
     expect(contact.nextVx).toBe(0);
     expect(contact.nextVz).toBe(0.2);
@@ -32,7 +31,6 @@ describe("resolveCircularBoundaryContact", () => {
       impactSpeedFloor: 0.001,
     });
 
-    expect(contact.hit).toBe(true);
     expect(contact.shouldEmitImpact).toBe(true);
     expect(contact.nextX).toBe(1);
     expect(contact.nextZ).toBe(0);

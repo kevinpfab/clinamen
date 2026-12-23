@@ -1,22 +1,22 @@
-import * as THREE from "three";
+import type * as THREE from "three";
 
 export type BowlResonanceVisual = {
   age: number;
   lifetime: number;
   strength: number;
-  toneRatio: number;
   impactDirection: THREE.Vector2;
   envelope: number;
 };
 
 export type BowlBody = {
   id: number;
-  instanceIndex: number;
-  mesh: THREE.Object3D;
-  visual: THREE.Object3D;
+  // The pose the instanced shell is drawn with.
+  mesh: {
+    position: THREE.Vector3;
+    rotation: THREE.Euler;
+  };
   resonance: BowlResonanceVisual;
   radius: number;
-  contactRadius: number;
   toneRatio: number;
   velocity: THREE.Vector2;
   // 0 = waiting below the surface, 1 = floating. The intro raises this;

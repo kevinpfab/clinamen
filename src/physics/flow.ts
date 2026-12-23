@@ -1,14 +1,7 @@
-export type FlowPoint = {
-  x: number;
-  y: number;
-};
-
 export type BasinCurrentSample = {
   x: number;
   y: number;
   energy: number;
-  centerChannel: number;
-  rimChannel: number;
 };
 
 export type BasinJetSource = {
@@ -18,7 +11,6 @@ export type BasinJetSource = {
   directionY: number;
   radius: number;
   strength: number;
-  markerLength: number;
   markerWidth: number;
   phase: number;
 };
@@ -87,37 +79,46 @@ function ringJetDirection(radialX: number, radialY: number) {
   return normalizedDirection(tangentX * 0.92 - radialX * 0.38, tangentY * 0.92 - radialY * 0.38);
 }
 
-function setCurrentSample(
-  out: BasinCurrentSample,
-  x: number,
-  y: number,
-  energy: number,
-  centerChannel: number,
-  rimChannel: number,
+// The wall jets as every bowl feels them: placed in a unit pool, once.
+function placeUnitJets(
+  angles: number[],
+  aim: (radialX: number, radialY: number) => { x: number; y: number },
 ) {
+  return angles.map((angle) => {
+    const sourceX = Math.cos(angle) * WALL_JET_RADIUS_RATIO;
+    const sourceY = Math.sin(angle) * WALL_JET_RADIUS_RATIO;
+    const radial = normalizedDirection(sourceX, sourceY);
+    const direction = aim(radial.x, radial.y);
+    return { sourceX, sourceY, direction, cross: { x: -direction.y, y: direction.x } };
+  });
+}
+
+const RING_JETS = placeUnitJets(RING_JET_ANGLES, ringJetDirection);
+const SINGULARITY_JETS = placeUnitJets(SINGULARITY_JET_ANGLES, (x, y) => ({ x: -x, y: -y }));
+
+function setCurrentSample(out: BasinCurrentSample, x: number, y: number) {
   out.x = x;
   out.y = y;
-  out.energy = energy;
-  out.centerChannel = centerChannel;
-  out.rimChannel = rimChannel;
+  out.energy = clamp(Math.hypot(x, y) / 0.090, 0, 1);
   return out;
 }
 
 function sampleCenteredCurrent(
-  point: FlowPoint,
+  pointX: number,
+  pointY: number,
   poolRadius: number,
   bowlRadius: number,
   elapsed: number,
   out: BasinCurrentSample,
 ): BasinCurrentSample {
   const radius = Math.max(poolRadius, 0.001);
-  const nx = point.x / radius;
-  const ny = point.y / radius;
+  const nx = pointX / radius;
+  const ny = pointY / radius;
   const radialDistance = Math.hypot(nx, ny);
   const insideMask = 1 - smoothstep(0.97, 1.05, radialDistance);
 
   if (insideMask <= 0) {
-    return setCurrentSample(out, 0, 0, 0, 0, 0);
+    return setCurrentSample(out, 0, 0);
   }
 
   const bowlDrag = clamp(1.12 - bowlRadius * 0.44, 0.76, 1.04);
@@ -131,10 +132,8 @@ function sampleCenteredCurrent(
 
   const sideSign = nx < 0 ? -1 : 1;
   const angle = Math.atan2(ny, nx);
-  const tangent = {
-    x: sideSign * -Math.sin(angle),
-    y: sideSign * Math.cos(angle),
-  };
+  const tangentX = sideSign * -Math.sin(angle);
+  const tangentY = sideSign * Math.cos(angle);
   const sideGate = smoothstep(0.08, 0.34, Math.abs(nx));
   const rimChannel = smoothstep(0.43, 0.78, radialDistance)
     * (1 - smoothstep(0.99, 1.08, radialDistance))
@@ -145,8 +144,8 @@ function sampleCenteredCurrent(
   let x = 0;
   let y = 0;
 
-  x += tangent.x * rimChannel * 0.066;
-  y += tangent.y * rimChannel * 0.066;
+  x += tangentX * rimChannel * 0.066;
+  y += tangentY * rimChannel * 0.066;
 
   x += sideSign * topSplit * 0.052;
   y += topSplit * 0.016;
@@ -166,31 +165,25 @@ function sampleCenteredCurrent(
   x *= insideMask * bowlDrag;
   y *= insideMask * bowlDrag;
 
-  return setCurrentSample(
-    out,
-    x,
-    y,
-    clamp(Math.hypot(x, y) / 0.090, 0, 1),
-    clamp(centerChannel + bottomJet * 0.48, 0, 1),
-    clamp(rimChannel + topSplit * 0.55 + bottomReturn * 0.40, 0, 1),
-  );
+  return setCurrentSample(out, x, y);
 }
 
 function sampleRingCurrent(
-  point: FlowPoint,
+  pointX: number,
+  pointY: number,
   poolRadius: number,
   bowlRadius: number,
   elapsed: number,
   out: BasinCurrentSample,
 ): BasinCurrentSample {
   const radius = Math.max(poolRadius, 0.001);
-  const nx = point.x / radius;
-  const ny = point.y / radius;
+  const nx = pointX / radius;
+  const ny = pointY / radius;
   const radialDistance = Math.hypot(nx, ny);
   const insideMask = 1 - smoothstep(0.96, 1.05, radialDistance);
 
   if (insideMask <= 0) {
-    return setCurrentSample(out, 0, 0, 0, 0, 0);
+    return setCurrentSample(out, 0, 0);
   }
 
   const bowlDrag = clamp(1.12 - bowlRadius * 0.44, 0.76, 1.04);
@@ -212,13 +205,8 @@ function sampleRingCurrent(
   x -= radial.x * rimChannel * 0.010;
   y -= radial.y * rimChannel * 0.010;
 
-  for (let i = 0; i < RING_JET_ANGLES.length; i += 1) {
-    const angle = RING_JET_ANGLES[i];
-    const sourceX = Math.cos(angle) * WALL_JET_RADIUS_RATIO;
-    const sourceY = Math.sin(angle) * WALL_JET_RADIUS_RATIO;
-    const sourceRadial = normalizedDirection(sourceX, sourceY);
-    const direction = ringJetDirection(sourceRadial.x, sourceRadial.y);
-    const cross = { x: -direction.y, y: direction.x };
+  for (let i = 0; i < RING_JETS.length; i += 1) {
+    const { sourceX, sourceY, direction, cross } = RING_JETS[i];
     const offsetX = nx - sourceX;
     const offsetY = ny - sourceY;
     const along = offsetX * direction.x + offsetY * direction.y;
@@ -243,31 +231,25 @@ function sampleRingCurrent(
   x *= insideMask * bowlDrag;
   y *= insideMask * bowlDrag;
 
-  return setCurrentSample(
-    out,
-    x,
-    y,
-    clamp(Math.hypot(x, y) / 0.090, 0, 1),
-    clamp(centerChannel + midChannel * 0.32, 0, 1),
-    clamp(rimChannel, 0, 1),
-  );
+  return setCurrentSample(out, x, y);
 }
 
 function sampleSingularityCurrent(
-  point: FlowPoint,
+  pointX: number,
+  pointY: number,
   poolRadius: number,
   bowlRadius: number,
   elapsed: number,
   out: BasinCurrentSample,
 ): BasinCurrentSample {
   const radius = Math.max(poolRadius, 0.001);
-  const nx = point.x / radius;
-  const ny = point.y / radius;
+  const nx = pointX / radius;
+  const ny = pointY / radius;
   const radialDistance = Math.hypot(nx, ny);
   const insideMask = 1 - smoothstep(0.97, 1.05, radialDistance);
 
   if (insideMask <= 0) {
-    return setCurrentSample(out, 0, 0, 0, 0, 0);
+    return setCurrentSample(out, 0, 0);
   }
 
   const bowlDrag = clamp(1.12 - bowlRadius * 0.44, 0.76, 1.04);
@@ -285,12 +267,8 @@ function sampleSingularityCurrent(
   let x = -radial.x * inwardSpeed;
   let y = -radial.y * inwardSpeed;
 
-  for (let i = 0; i < SINGULARITY_JET_ANGLES.length; i += 1) {
-    const angle = SINGULARITY_JET_ANGLES[i];
-    const sourceX = Math.cos(angle) * WALL_JET_RADIUS_RATIO;
-    const sourceY = Math.sin(angle) * WALL_JET_RADIUS_RATIO;
-    const direction = normalizedDirection(-sourceX, -sourceY);
-    const cross = { x: -direction.y, y: direction.x };
+  for (let i = 0; i < SINGULARITY_JETS.length; i += 1) {
+    const { sourceX, sourceY, direction, cross } = SINGULARITY_JETS[i];
     const offsetX = nx - sourceX;
     const offsetY = ny - sourceY;
     const along = offsetX * direction.x + offsetY * direction.y;
@@ -316,32 +294,26 @@ function sampleSingularityCurrent(
   x *= insideMask * bowlDrag;
   y *= insideMask * bowlDrag;
 
-  return setCurrentSample(
-    out,
-    x,
-    y,
-    clamp(Math.hypot(x, y) / 0.090, 0, 1),
-    clamp(centerChannel + intakeChannel * 0.36, 0, 1),
-    clamp(rimChannel + intakeChannel * 0.20, 0, 1),
-  );
+  return setCurrentSample(out, x, y);
 }
 
 export function sampleBasinCurrent(
-  point: FlowPoint,
+  pointX: number,
+  pointY: number,
   poolRadius: number,
   bowlRadius: number,
   elapsed: number,
-  shape: FlowShape = DEFAULT_FLOW_SHAPE,
-  out: BasinCurrentSample = { x: 0, y: 0, energy: 0, centerChannel: 0, rimChannel: 0 },
+  shape: FlowShape,
+  out: BasinCurrentSample,
 ): BasinCurrentSample {
   if (shape === "ring") {
-    return sampleRingCurrent(point, poolRadius, bowlRadius, elapsed, out);
+    return sampleRingCurrent(pointX, pointY, poolRadius, bowlRadius, elapsed, out);
   }
   if (shape === "singularity") {
-    return sampleSingularityCurrent(point, poolRadius, bowlRadius, elapsed, out);
+    return sampleSingularityCurrent(pointX, pointY, poolRadius, bowlRadius, elapsed, out);
   }
 
-  return sampleCenteredCurrent(point, poolRadius, bowlRadius, elapsed, out);
+  return sampleCenteredCurrent(pointX, pointY, poolRadius, bowlRadius, elapsed, out);
 }
 
 function getCenteredJetSources(poolRadius: number): BasinJetSource[] {
@@ -357,7 +329,6 @@ function getCenteredJetSources(poolRadius: number): BasinJetSource[] {
       directionY: direction.y,
       radius: radius * 0.044,
       strength: 0.018 + (index === centerBottomJetIndex ? 0.004 : 0),
-      markerLength: radius * 0.078,
       markerWidth: radius * 0.012,
       phase: index * 0.73,
     };
@@ -374,7 +345,6 @@ function getCenteredJetSources(poolRadius: number): BasinJetSource[] {
       directionY: direction.y,
       radius: radius * 0.044,
       strength: 0.023,
-      markerLength: radius * 0.070,
       markerWidth: radius * 0.011,
       phase: 2.4 + index * 0.81,
     };
@@ -398,7 +368,6 @@ function getRingJetSources(poolRadius: number): BasinJetSource[] {
       directionY: direction.y,
       radius: radius * (0.052 + (index % 3) * 0.004),
       strength: 0.026 + alternatingStrength,
-      markerLength: radius * 0.076,
       markerWidth: radius * 0.012,
       phase: index * 0.79,
     };
@@ -420,7 +389,6 @@ function getSingularityJetSources(poolRadius: number): BasinJetSource[] {
       directionY: direction.y,
       radius: radius * (0.050 + (index % 3) * 0.004),
       strength: 0.027 + alternatingStrength,
-      markerLength: radius * 0.084,
       markerWidth: radius * 0.012,
       phase: 1.2 + index * 0.77,
     };
@@ -429,7 +397,7 @@ function getSingularityJetSources(poolRadius: number): BasinJetSource[] {
 
 export function getBasinJetSources(
   poolRadius: number,
-  shape: FlowShape = DEFAULT_FLOW_SHAPE,
+  shape: FlowShape,
 ): BasinJetSource[] {
   if (shape === "ring") {
     return getRingJetSources(poolRadius);
