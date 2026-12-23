@@ -126,11 +126,16 @@ vec3 waterRadiance(vec3 p) {
   float facing = max(-dot(view, normal), 0.02);
   float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
 
+  vec4 screen = uReflectionMatrix * vec4(p.x + tilt.x * 0.55, 0.0, p.z + tilt.y * 0.55, 1.0);
+  vec4 bowls = texture2D(uReflectionMap, screen.xy / screen.w);
+  // In the dark of the title only a bowl can show in the water.
+  if (uSceneDim == 0.0) {
+    return bowls.rgb * fresnel;
+  }
+
   vec3 mirrored = reflect(view, normal);
   mirrored = normalize(vec3(mirrored.x, max(abs(mirrored.y), 0.02), mirrored.z));
   vec3 room = roomRadiance(p * uRoomScale, mirrored, uPixelAngle * 2.0 + range * 0.00006) * uSceneDim;
-  vec4 screen = uReflectionMatrix * vec4(p.x + tilt.x * 0.55, 0.0, p.z + tilt.y * 0.55, 1.0);
-  vec4 bowls = texture2D(uReflectionMap, screen.xy / screen.w);
   vec3 reflected = room * (1.0 - bowls.a) + bowls.rgb;
 
   float glint = pow(max(dot(mirrored, SUN_DIRECTION), 0.0), 1400.0) * sunGate(p * uRoomScale);

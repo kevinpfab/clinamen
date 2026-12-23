@@ -33,6 +33,15 @@ export const finishGlsl = `
   gl_FragColor.rgb += grain / 255.0 * min(max(gl_FragColor.g, gl_FragColor.r) * 40.0, 1.0);
 `;
 
+// The title is black but for one bowl. Goes first in main(), so that its
+// darkness isn't worked out in full and multiplied by zero.
+export const skipDarkGlsl = `
+  if (uSceneDim == 0.0) {
+    gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+    return;
+  }
+`;
+
 export const worldVertexShader = `
   varying vec3 vPoint;
   varying vec3 vFacing;

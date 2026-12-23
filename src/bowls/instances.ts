@@ -74,7 +74,9 @@ export class BowlInstanceRenderer {
       const bowl = bowls[i];
       const { resonance } = bowl;
       bowlQuaternion.setFromEuler(bowl.mesh.rotation);
-      bowlScale.setScalar(bowl.radius);
+      // Bowls still waiting to surface are hidden by the water; without a size
+      // they aren't shaded beneath it.
+      bowlScale.setScalar(bowl.emergence > 0 ? bowl.radius : 0);
       bowlMatrix.compose(bowl.mesh.position, bowlQuaternion, bowlScale);
       this.shells.setMatrixAt(i, bowlMatrix);
       this.pulseEnvelopes.setX(i, resonance.envelope);

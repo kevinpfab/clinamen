@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { circularPoolSegments } from "../config";
-import { finishGlsl, hallShaderGlsl, worldVertexShader } from "./glsl";
+import { finishGlsl, hallShaderGlsl, skipDarkGlsl, worldVertexShader } from "./glsl";
 import deckGlsl from "./shaders/deck.glsl?raw";
 
 const deckHeight = 0.1;
@@ -42,6 +42,7 @@ export function createDeck(uniforms: Record<string, THREE.IUniform>) {
       ${deckGlsl}
 
       void main() {
+        ${skipDarkGlsl}
         // The floor stops at the walls.
         vec3 toPoint = (vPoint - cameraPosition) * uRoomScale;
         float range = length(toPoint);

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { finishGlsl, hallShaderGlsl } from "./glsl";
+import { finishGlsl, hallShaderGlsl, skipDarkGlsl } from "./glsl";
 
 // A single triangle over the whole view, at the far plane.
 export const backdropVertexShader = `
@@ -34,6 +34,7 @@ export function createBackdrop(uniforms: Record<string, THREE.IUniform>) {
       uniform float uPixelAngle;
 
       void main() {
+        ${skipDarkGlsl}
         vec3 light = roomRadiance(cameraPosition * uRoomScale, normalize(vRay), uPixelAngle);
         gl_FragColor = vec4(light * uSceneDim, 1.0);
         ${finishGlsl}
