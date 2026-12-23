@@ -1,34 +1,21 @@
-import {
-  flowJetPulseInterval,
-  maxFlowJets,
-  simulationSettings,
-} from "../config";
+import { flowJetPulseInterval, simulationSettings } from "../config";
 import { getWaterSurfaceRadius } from "../core/world";
-import { getBasinJetSources } from "../physics/flow";
+import { getBasinJetSources, type BasinJetSource } from "../physics/flow";
 import { waterUniforms } from "./uniforms";
-import { queueDirectionalWaterImpulseComponents } from "./simulation";
+import { queueDirectionalWaterImpulse } from "./simulation";
 
 // Keeps the shared water uniforms in step with the basin jets, and pulses the
 // jets into the simulation.
-function getActiveFlowJetSources() {
-  return getBasinJetSources(getWaterSurfaceRadius(), simulationSettings.flowShape);
-}
+let sources: BasinJetSource[] = [];
 
+// Call when the pool changes size or the flow changes shape.
 export function updateFlowJetState() {
-  const sources = getActiveFlowJetSources();
+  sources = getBasinJetSources(getWaterSurfaceRadius(), simulationSettings.flowShape);
   waterUniforms.uFlowJetCount.value = sources.length;
-
-  for (let i = 0; i < maxFlowJets; i += 1) {
-    const source = sources[i];
-    if (!source) {
-      waterUniforms.uFlowJetData.value[i].set(0, 0, 1, 0);
-      waterUniforms.uFlowJetParams.value[i].set(0, 0, 0, 0);
-      continue;
-    }
-
+  sources.forEach((source, i) => {
     waterUniforms.uFlowJetData.value[i].set(source.x, source.y, source.directionX, source.directionY);
-    waterUniforms.uFlowJetParams.value[i].set(source.radius, source.strength, source.markerWidth, source.phase);
-  }
+    waterUniforms.uFlowJetParams.value[i].set(source.radius, source.strength, source.phase);
+  });
 }
 
 // The jets pulse at a fixed cadence.
@@ -43,10 +30,9 @@ export function emitFlowJetImpulses(elapsed: number) {
     return;
   }
 
-  const sources = getActiveFlowJetSources();
   for (const source of sources) {
     const pulse = 0.88 + Math.sin(elapsed * 1.86 + source.phase) * 0.18;
-    queueDirectionalWaterImpulseComponents(
+    queueDirectionalWaterImpulse(
       source.x,
       source.y,
       source.directionX,

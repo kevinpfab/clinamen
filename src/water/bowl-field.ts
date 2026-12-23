@@ -1,30 +1,15 @@
 import * as THREE from "three";
-import { bowlFieldTextureSize, maxWaterBowls } from "../config";
-import { renderer } from "../core/stage";
+import { maxWaterBowls } from "../config";
+import { basinMaskShader, createFieldTarget, renderToField } from "./field-pass";
 import { waterUniforms } from "./uniforms";
 import type { BowlBody } from "../bowls/types";
 
-// The bowl influence field (wake height, wake energy, meniscus, footprint).
+// The bowl influence field (wake height, wake energy).
 // Each bowl is splatted as one instanced trapezoid quad covering its rim,
 // bow wave, and wake trail, blended additively into the target. This keeps
 // the cost proportional to the area bowls actually influence instead of
-// evaluating every bowl at every texel (100 bowls x 384^2 texels).
-const bowlFieldOptions = {
-  type: THREE.HalfFloatType,
-  format: THREE.RGBAFormat,
-  minFilter: THREE.LinearFilter,
-  magFilter: THREE.LinearFilter,
-  depthBuffer: false,
-  stencilBuffer: false,
-  generateMipmaps: false,
-};
-
-export const bowlFieldTarget = new THREE.WebGLRenderTarget(
-  bowlFieldTextureSize,
-  bowlFieldTextureSize,
-  bowlFieldOptions,
-);
-bowlFieldTarget.texture.name = "Basin bowl influence field";
+// evaluating every bowl at every texel.
+const bowlFieldTarget = createFieldTarget("Basin bowl influence field", THREE.RGFormat);
 waterUniforms.uBowlFieldMap.value = bowlFieldTarget.texture;
 
 function createBowlSplatGeometry() {
@@ -51,7 +36,7 @@ const {
   bowlVelocityAttribute,
 } = createBowlSplatGeometry();
 
-export const bowlFieldMaterial = new THREE.ShaderMaterial({
+const bowlFieldMaterial = new THREE.ShaderMaterial({
   uniforms: {
     uSimWorld: waterUniforms.uSimWorld,
     uPoolData: waterUniforms.uPoolData,
@@ -97,26 +82,27 @@ export const bowlFieldMaterial = new THREE.ShaderMaterial({
   fragmentShader: `
     precision highp float;
 
-    uniform vec4 uPoolData;
 
     varying vec2 vWorld;
     varying vec4 vBowlData;
     varying vec2 vDirection;
 
-    float gaussianBand(float value, float center, float width) {
-      return exp(-pow((value - center) / max(width, 0.001), 2.0));
+    float gaussian(float scaled) {
+      return exp(-(scaled * scaled));
     }
 
-    float basinMask(vec2 p) {
-      float radius = max(uPoolData.z, 0.001);
-      float softness = clamp(uPoolData.w * 0.22, 0.060, 0.180);
-      float d = length(p - uPoolData.xy);
-      return 1.0 - smoothstep(radius - softness, radius, d);
+    float gaussianBand(float value, float center, float width) {
+      return gaussian((value - center) / max(width, 0.001));
     }
+
+    ${basinMaskShader}
 
     void main() {
       vec2 p = vWorld;
       float mask = basinMask(p);
+      if (mask <= 0.0) {
+        discard;
+      }
       vec2 center = vBowlData.xy;
       float radius = vBowlData.z;
       float wakeStrength = vBowlData.w;
@@ -125,7 +111,7 @@ export const bowlFieldMaterial = new THREE.ShaderMaterial({
       vec2 offset = p - center;
       float d = length(offset);
       float rimWidth = 0.036 + radius * 0.034;
-      float rim = exp(-pow((d - radius) / rimWidth, 2.0));
+      float rim = gaussian((d - radius) / rimWidth);
       float ahead = dot(offset, direction);
       float behind = -ahead;
       float activeBehind = max(behind, 0.0);
@@ -134,29 +120,29 @@ export const bowlFieldMaterial = new THREE.ShaderMaterial({
       float flow = wakeStrength * (0.46 + motion * 0.54);
 
       float bowCrest = gaussianBand(ahead, radius * 0.82, 0.058 + radius * 0.070);
-      bowCrest *= exp(-pow(across / (radius * 0.96 + 0.12), 2.0)) * flow;
+      bowCrest *= gaussian(across / (radius * 0.96 + 0.12)) * flow;
 
       float bowTrough = gaussianBand(ahead, radius * 0.20, radius * 0.48 + 0.10);
-      bowTrough *= exp(-pow(across / (radius * 1.12 + 0.14), 2.0)) * flow;
+      bowTrough *= gaussian(across / (radius * 1.12 + 0.14)) * flow;
 
       float sideShoulder = gaussianBand(abs(across), radius * (0.78 + motion * 0.10), 0.056 + radius * 0.052);
       sideShoulder *= gaussianBand(ahead, radius * 0.02, radius * 0.82 + 0.15) * flow;
 
       float sternTrough = gaussianBand(behind, radius * 0.58, radius * 0.52 + 0.12);
-      sternTrough *= exp(-pow(across / (radius * 0.62 + 0.16), 2.0)) * flow;
+      sternTrough *= gaussian(across / (radius * 0.62 + 0.16)) * flow;
 
       float trail = smoothstep(0.02, radius * 0.42 + 0.16, behind);
       trail *= exp(-activeBehind / (radius * 3.15 + 1.15)) * flow;
 
       float vLine = abs(across) - activeBehind * (0.38 + motion * 0.13);
-      float vWake = exp(-pow(vLine / (0.064 + radius * 0.042 + activeBehind * 0.016), 2.0));
+      float vWake = gaussian(vLine / (0.064 + radius * 0.042 + activeBehind * 0.016));
       vWake *= trail;
 
       float shearLine = abs(across) - activeBehind * (0.54 + motion * 0.10);
-      float shearWake = exp(-pow(shearLine / (0.095 + radius * 0.052 + activeBehind * 0.018), 2.0));
+      float shearWake = gaussian(shearLine / (0.095 + radius * 0.052 + activeBehind * 0.018));
       shearWake *= trail * motion;
 
-      float transverseWake = exp(-pow(across / (radius * 0.44 + activeBehind * 0.18 + 0.16), 2.0));
+      float transverseWake = gaussian(across / (radius * 0.44 + activeBehind * 0.18 + 0.16));
       transverseWake *= trail * motion;
 
       float wakeWave = vWake * (0.018 + motion * 0.008)
@@ -177,35 +163,23 @@ export const bowlFieldMaterial = new THREE.ShaderMaterial({
         + vWake * 0.180
         + shearWake * 0.150
         + transverseWake * 0.110;
-      float meniscus = rim * (0.56 + wakeStrength * 0.30) + bowCrest * 0.16 + sideShoulder * 0.08;
-      float footprint = 1.0 - smoothstep(radius * 0.72, radius * 0.98, d);
 
       gl_FragColor = vec4(
         clamp(wakeHeight * mask, -1.0, 1.0),
         clamp(wakeEnergy * mask, 0.0, 2.0),
-        clamp(meniscus * mask, 0.0, 2.0),
-        clamp(footprint * mask, 0.0, 1.0)
+        0.0,
+        1.0
       );
     }
   `,
+  // Add every splat to the ones before it.
   blending: THREE.CustomBlending,
-  blendEquation: THREE.AddEquation,
   blendSrc: THREE.OneFactor,
   blendDst: THREE.OneFactor,
-  blendSrcAlpha: THREE.OneFactor,
-  blendDstAlpha: THREE.OneFactor,
-  transparent: true,
-  depthTest: false,
-  depthWrite: false,
 });
 
-const bowlFieldScene = new THREE.Scene();
-const bowlFieldCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-export const bowlFieldMesh = new THREE.Mesh(bowlSplatGeometry, bowlFieldMaterial);
+const bowlFieldMesh = new THREE.Mesh(bowlSplatGeometry, bowlFieldMaterial);
 bowlFieldMesh.frustumCulled = false;
-bowlFieldScene.add(bowlFieldMesh);
-
-const previousClearColor = new THREE.Color();
 
 export function updateBowlField(bowls: BowlBody[]) {
   const visibleBowlCount = Math.min(bowls.length, maxWaterBowls);
@@ -232,15 +206,7 @@ export function updateBowlField(bowls: BowlBody[]) {
   bowlVelocityAttribute.needsUpdate = true;
   bowlSplatGeometry.instanceCount = splatCount;
 
-  renderer.getClearColor(previousClearColor);
-  const previousClearAlpha = renderer.getClearAlpha();
-  renderer.setClearColor(0x000000, 0);
-  renderer.setRenderTarget(bowlFieldTarget);
-  renderer.clear(true, false, false);
-  renderer.render(bowlFieldScene, bowlFieldCamera);
-  renderer.setRenderTarget(null);
-  renderer.setClearColor(previousClearColor, previousClearAlpha);
-  waterUniforms.uBowlFieldMap.value = bowlFieldTarget.texture;
+  renderToField(bowlFieldMesh, bowlFieldTarget);
 }
 
 export function disposeBowlField() {

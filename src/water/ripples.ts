@@ -13,8 +13,13 @@ import type { Ripple } from "./types";
 
 // Ripples are the visible, expanding surface disturbances from collisions and
 // bowl drags. This module owns the ripple pool, feeds the simulation impulses,
-// and publishes ripple + bowl state into the shared water uniforms each frame.
+// and publishes the pool into the shared water uniforms each frame.
 const ripples: Ripple[] = [];
+
+function startRipple(ripple: Omit<Ripple, "age" | "lastDisturbedAt">) {
+  ripples.unshift({ ...ripple, age: 0, lastDisturbedAt: -10 });
+  ripples.splice(maxRipples);
+}
 
 export function addCollisionRipple(
   x: number,
@@ -31,16 +36,13 @@ export function addCollisionRipple(
     : new THREE.Vector2(1, 0);
   const tangent = new THREE.Vector2(-rippleDirection.y, rippleDirection.x);
 
-  ripples.unshift({
+  startRipple({
     center: new THREE.Vector2(x, z),
     direction: rippleDirection,
-    age: 0,
     lifetime,
     strength: visualStrength,
     shape: 0,
-    lastDisturbedAt: -10,
   });
-  ripples.splice(maxRipples);
   queueWaterImpulse(x, z, 0.22 + visualStrength * 0.64, visualStrength * 0.45);
   queueWaterImpulse(
     x - rippleDirection.x * (0.20 + visualStrength * 0.14),
@@ -62,57 +64,56 @@ export function addCollisionRipple(
   );
 }
 
-
+// Expects a unit direction.
 function addDirectionalRipple(
   x: number,
   z: number,
   strength: number,
   direction: THREE.Vector2,
   speedRatio: number,
-  lifetime = 1.05,
+  lifetime: number,
 ) {
   const visualStrength = THREE.MathUtils.clamp(strength, 0.04, 0.34);
   const motion = THREE.MathUtils.clamp(speedRatio, 0, 1);
-  const rippleDirection = direction.lengthSq() > 0.0001
-    ? direction.clone().normalize()
-    : new THREE.Vector2(1, 0);
-  const impulseRadius = 0.18 + visualStrength * 0.54 + motion * 0.22;
 
-  ripples.unshift({
+  startRipple({
     center: new THREE.Vector2(x, z),
-    direction: rippleDirection.clone().multiplyScalar(1 + motion),
-    age: 0,
+    direction: direction.clone().multiplyScalar(1 + motion),
     lifetime,
     strength: visualStrength,
     shape: 1,
-    lastDisturbedAt: -10,
   });
-  ripples.splice(maxRipples);
   queueDirectionalWaterImpulse(
     x,
     z,
-    rippleDirection,
-    impulseRadius,
+    direction.x,
+    direction.y,
+    0.18 + visualStrength * 0.54 + motion * 0.22,
     visualStrength * (0.13 + motion * 0.16),
   );
 }
 
+// Expects a unit direction.
 function emitDragWakeRipple(
   state: DragState,
   center: THREE.Vector2,
-  worldVelocity: THREE.Vector2,
+  direction: THREE.Vector2,
+  speed: number,
   strength: number,
-  lifetime = 1.05,
 ) {
-  const speed = worldVelocity.length();
   if (speed < 0.14) {
     return;
   }
 
-  const direction = worldVelocity.clone().divideScalar(speed);
-  const speedRatio = THREE.MathUtils.clamp(speed / maxDragWorldSpeed, 0, 1);
-  const wakePoint = center.clone().addScaledVector(direction, -state.bowl.radius * 1.04);
-  addDirectionalRipple(wakePoint.x, wakePoint.y, strength, direction, speedRatio, lifetime);
+  const setback = state.bowl.radius * 1.04;
+  addDirectionalRipple(
+    center.x - direction.x * setback,
+    center.y - direction.y * setback,
+    strength,
+    direction,
+    speed / maxDragWorldSpeed,
+    1.05,
+  );
 }
 
 function scatterActiveRipplesFromDraggedBowl(
@@ -128,9 +129,8 @@ function scatterActiveRipplesFromDraggedBowl(
 
   const dragDirection = worldVelocity.clone().divideScalar(speed);
   const speedRatio = THREE.MathUtils.clamp(speed / maxDragWorldSpeed, 0, 1);
-  const existingRipples = ripples.slice();
-
-  for (const ripple of existingRipples) {
+  // A copy, because each scatter adds to the pool.
+  for (const ripple of ripples.slice()) {
     if (ripple.shape !== 0 || ripple.age < 0.10 || time - ripple.lastDisturbedAt < 0.18) {
       continue;
     }
@@ -141,16 +141,9 @@ function scatterActiveRipplesFromDraggedBowl(
       continue;
     }
 
-    const travel = ripple.age * waterWaveSpeed;
-    let nearestFrontDistance = Number.POSITIVE_INFINITY;
-
-    const ringRadius = travel;
-    if (ringRadius > 0) {
-      nearestFrontDistance = Math.abs(distance - ringRadius);
-    }
-
+    const frontDistance = Math.abs(distance - ripple.age * waterWaveSpeed);
     const interactionBand = bowl.radius * 0.32 + 0.10;
-    const proximity = 1 - THREE.MathUtils.clamp(nearestFrontDistance / interactionBand, 0, 1);
+    const proximity = 1 - THREE.MathUtils.clamp(frontDistance / interactionBand, 0, 1);
     if (proximity <= 0) {
       continue;
     }
@@ -226,7 +219,7 @@ export function updateDragWaterInteraction(
 
   for (let step = 1; step <= steps; step += 1) {
     const point = state.lastRipplePoint.clone().lerp(current, step / steps);
-    emitDragWakeRipple(state, point, direction.clone().multiplyScalar(speed), baseStrength);
+    emitDragWakeRipple(state, point, direction, speed, baseStrength);
   }
 
   state.lastRipplePoint.copy(current);
@@ -236,43 +229,29 @@ export function updateDragWaterInteraction(
 export function emitDragReleaseRipple(state: DragState, time: number) {
   const center = new THREE.Vector2(state.bowl.mesh.position.x, state.bowl.mesh.position.z);
   const worldVelocity = state.bowl.velocity.clone().multiplyScalar(velocityWorldScale);
-  const speedRatio = THREE.MathUtils.clamp(worldVelocity.length() / maxDragWorldSpeed, 0, 1);
+  const speed = worldVelocity.length();
+  const speedRatio = THREE.MathUtils.clamp(speed / maxDragWorldSpeed, 0, 1);
 
   if (speedRatio <= 0.05) {
     return;
   }
 
   const strength = THREE.MathUtils.clamp(0.070 + speedRatio * 0.22, 0.070, 0.30);
-  emitDragWakeRipple(state, center, worldVelocity, strength, 1.05);
+  emitDragWakeRipple(state, center, worldVelocity.clone().divideScalar(speed), speed, strength);
   scatterActiveRipplesFromDraggedBowl(state.bowl, center, worldVelocity, time);
 }
 
 export function updateRipples(delta: number) {
-  for (const ripple of ripples) {
-    ripple.age += delta;
-  }
-
   for (let i = ripples.length - 1; i >= 0; i -= 1) {
+    ripples[i].age += delta;
     if (ripples[i].age >= ripples[i].lifetime) {
       ripples.splice(i, 1);
     }
   }
 
   waterUniforms.uRippleCount.value = ripples.length;
-  for (let i = 0; i < maxRipples; i += 1) {
-    const ripple = ripples[i];
-    if (ripple) {
-      waterUniforms.uRippleCenters.value[i].set(
-        ripple.center.x,
-        ripple.center.y,
-        ripple.direction.x,
-        ripple.direction.y,
-      );
-      waterUniforms.uRippleData.value[i].set(ripple.age, ripple.lifetime, ripple.strength, ripple.shape);
-    } else {
-      waterUniforms.uRippleCenters.value[i].set(0, 0, 1, 0);
-      waterUniforms.uRippleData.value[i].set(0, 1, 0, 0);
-    }
-  }
+  ripples.forEach(({ center, direction, age, lifetime, strength, shape }, i) => {
+    waterUniforms.uRippleCenters.value[i].set(center.x, center.y, direction.x, direction.y);
+    waterUniforms.uRippleData.value[i].set(age, lifetime, strength, shape);
+  });
 }
-

@@ -1,69 +1,48 @@
 import * as THREE from "three";
-import { maxFlowJets, maxRipples, waterInteractionFieldSize } from "../config";
-import { renderer } from "../core/stage";
+import { maxFlowJets, maxRipples, waterWaveSpeed } from "../config";
+import {
+  basinMaskShader,
+  createFieldTarget,
+  fieldVertexShader,
+  renderFieldPass,
+} from "./field-pass";
 import { waterUniforms } from "./uniforms";
 import { noisePeriod } from "./noise-texture";
 
-const interactionFieldOptions = {
-  type: THREE.HalfFloatType,
-  format: THREE.RGBAFormat,
-  minFilter: THREE.LinearFilter,
-  magFilter: THREE.LinearFilter,
-  depthBuffer: false,
-  stencilBuffer: false,
-  generateMipmaps: false,
-};
-
-export const interactionFieldTarget = new THREE.WebGLRenderTarget(
-  waterInteractionFieldSize,
-  waterInteractionFieldSize,
-  interactionFieldOptions,
-);
-interactionFieldTarget.texture.name = "Basin water interaction field";
+const interactionFieldTarget = createFieldTarget("Basin water interaction field", THREE.RGFormat);
 waterUniforms.uInteractionFieldMap.value = interactionFieldTarget.texture;
 
-const interactionFieldUniforms: Record<string, THREE.IUniform> = {
-  uTime: waterUniforms.uTime,
-  uNoiseMap: waterUniforms.uNoiseMap,
-  uSimWorld: waterUniforms.uSimWorld,
-  uPoolData: waterUniforms.uPoolData,
-  uWaveSpeed: waterUniforms.uWaveSpeed,
-  uRippleCenters: waterUniforms.uRippleCenters,
-  uRippleData: waterUniforms.uRippleData,
-  uRippleCount: waterUniforms.uRippleCount,
-  uFlowJetData: waterUniforms.uFlowJetData,
-  uFlowJetParams: waterUniforms.uFlowJetParams,
-  uFlowJetCount: waterUniforms.uFlowJetCount,
-};
-
-export const interactionFieldMaterial = new THREE.ShaderMaterial({
-  uniforms: interactionFieldUniforms,
-  vertexShader: `
-    varying vec2 vUv;
-
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position.xy, 0.0, 1.0);
-    }
-  `,
+const interactionFieldMaterial = new THREE.ShaderMaterial({
+  uniforms: {
+    uTime: waterUniforms.uTime,
+    uNoiseMap: waterUniforms.uNoiseMap,
+    uSimWorld: waterUniforms.uSimWorld,
+    uPoolData: waterUniforms.uPoolData,
+    uRippleCenters: waterUniforms.uRippleCenters,
+    uRippleData: waterUniforms.uRippleData,
+    uRippleCount: waterUniforms.uRippleCount,
+    uFlowJetData: waterUniforms.uFlowJetData,
+    uFlowJetParams: waterUniforms.uFlowJetParams,
+    uFlowJetCount: waterUniforms.uFlowJetCount,
+  },
+  vertexShader: fieldVertexShader,
   fragmentShader: `
     precision highp float;
 
     uniform float uTime;
     uniform sampler2D uNoiseMap;
     uniform vec4 uSimWorld;
-    uniform vec4 uPoolData;
-    uniform float uWaveSpeed;
     uniform vec4 uRippleCenters[${maxRipples}];
     uniform vec4 uRippleData[${maxRipples}];
     uniform int uRippleCount;
     uniform vec4 uFlowJetData[${maxFlowJets}];
-    uniform vec4 uFlowJetParams[${maxFlowJets}];
+    uniform vec3 uFlowJetParams[${maxFlowJets}];
     uniform int uFlowJetCount;
 
     varying vec2 vUv;
 
     const float BASIN_TAU = 6.28318530718;
+    const float WAVE_SPEED = ${waterWaveSpeed.toFixed(4)};
 
     float valueNoise(vec2 p) {
       return texture2D(uNoiseMap, p * ${(1 / noisePeriod).toFixed(6)}).r;
@@ -74,18 +53,12 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
       return exp(-(scaled * scaled));
     }
 
-    float basinMask(vec2 p) {
-      float radius = max(uPoolData.z, 0.001);
-      float softness = clamp(uPoolData.w * 0.22, 0.060, 0.180);
-      float d = length(p - uPoolData.xy);
-      return 1.0 - smoothstep(radius - softness, radius, d);
-    }
+    ${basinMaskShader}
 
-    vec4 rippleField(vec2 p) {
+    // Height and energy of every ripple at p.
+    vec2 rippleField(vec2 p) {
       float waveHeight = 0.0;
-      float waveSlope = 0.0;
       float waveEnergy = 0.0;
-      float contactAccent = 0.0;
       for (int i = 0; i < ${maxRipples}; i++) {
         if (i >= uRippleCount) {
           break;
@@ -168,14 +141,12 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
           ) * contactAmplitude;
 
           waveHeight += localHeight;
-          waveSlope += localEnergy * (2.40 + motion * 0.70);
           waveEnergy += localEnergy * 0.82;
-          contactAccent += (bowCrest + shoulder * 0.40) * strength * contactFade * 0.28;
           continue;
         }
 
         float d = length(offset);
-        float travel = age * uWaveSpeed;
+        float travel = age * WAVE_SPEED;
         float packetWidth = 0.130 + progress * 0.220 + strength * 0.036;
         // A ring is a thin moving band: skip everything outside it, and the
         // still water inside it once the initial compression has passed.
@@ -231,13 +202,6 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
           - tail * 0.12
           + fineRipple
         ) * directionalSpread;
-        float localSlope = (
-          crest * 1.05
-          + trough * 0.82
-          + recoveryCrest * 0.42
-          + tail * 0.12
-          + abs(carrier) * packet * 0.18
-        ) / packetWidth;
         float frontAccent = (
           crest * 0.80
           + trough * 0.36
@@ -246,23 +210,21 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
         ) * directionalSpread * amplitude;
 
         waveHeight += pulse * amplitude;
-        waveSlope += localSlope * amplitude * 0.66;
         waveEnergy += (crest + trough * 0.74 + recoveryCrest * 0.38 + tail * 0.18) * amplitude * 1.10;
 
         waveHeight += compression * 0.024;
         waveEnergy += compression * 0.26 + frontAccent * 0.56;
-        waveSlope += compression * 0.28;
-        contactAccent += compression * 0.28 + frontAccent * 1.18;
       }
 
-      return vec4(waveHeight, waveSlope, waveEnergy, contactAccent);
+      return vec2(waveHeight, waveEnergy);
     }
 
-    // The jets' current (channel) and surface wake, gathered in one loop. Each
-    // jet is a narrow plume along the wall, so most of the pool skips it.
-    void flowJetField(vec2 p, out float channel, out vec3 wake) {
-      channel = 0.0;
-      wake = vec3(0.0);
+    // Height and energy of the jets: their current (channel) and surface wake,
+    // gathered in one loop. Each jet is a narrow plume along the wall, so most
+    // of the pool skips it.
+    vec2 flowJetField(vec2 p) {
+      float channel = 0.0;
+      vec2 wake = vec2(0.0);
 
       for (int i = 0; i < ${maxFlowJets}; i++) {
         if (i >= uFlowJetCount) {
@@ -270,7 +232,7 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
         }
 
         vec4 jet = uFlowJetData[i];
-        vec4 params = uFlowJetParams[i];
+        vec3 params = uFlowJetParams[i];
         vec2 direction = length(jet.zw) > 0.001 ? normalize(jet.zw) : vec2(1.0, 0.0);
         vec2 tangent = vec2(-direction.y, direction.x);
         float radius = max(params.x, 0.001);
@@ -282,7 +244,7 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
         }
 
         float strength = params.y;
-        float phase = params.w;
+        float phase = params.z;
         float d = length(offset);
         float activeAlong = max(along, 0.0);
 
@@ -332,20 +294,13 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
           + nozzle * (0.021 + nozzlePulse * 0.016)
         ) * force;
         wake.y += (
-          abs(centerWave) * 0.44
-          + abs(shoulderWave) * 0.34
-          + centerEnvelope * 0.120
-          + shoulderEnvelope * 0.150
-          + nozzle * 0.34
-        ) * force;
-        wake.z += (
           centerEnvelope * 0.32
           + shoulderEnvelope * 0.26
           + nozzle * (0.48 + nozzlePulse * 0.18)
         ) * force;
       }
 
-      channel = clamp(channel, 0.0, 1.35);
+      return wake * vec2(0.84, 0.86) + clamp(channel, 0.0, 1.35) * vec2(0.0035, 0.072);
     }
 
     void main() {
@@ -356,38 +311,17 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
         return;
       }
 
-      vec4 ripple = rippleField(p);
-      float flowChannel = 0.0;
-      vec3 flowWake = vec3(0.0);
-      flowJetField(p, flowChannel, flowWake);
-
-      gl_FragColor = vec4(
-        ripple.x * 0.66 + flowWake.x * 0.84 + flowChannel * 0.0035,
-        ripple.y * 0.44 + flowWake.y * 0.78 + flowChannel * 0.040,
-        ripple.z * 0.66 + flowWake.z * 0.86 + flowChannel * 0.072,
-        ripple.w * 1.24 + flowChannel
-      ) * mask;
+      vec2 field = rippleField(p) * 0.66 + flowJetField(p);
+      gl_FragColor = vec4(field * mask, 0.0, 1.0);
     }
   `,
 });
 
-const interactionFieldScene = new THREE.Scene();
-const interactionFieldCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-export const interactionFieldQuad = new THREE.Mesh(
-  new THREE.PlaneGeometry(2, 2),
-  interactionFieldMaterial,
-);
-interactionFieldScene.add(interactionFieldQuad);
-
 export function updateInteractionField() {
-  renderer.setRenderTarget(interactionFieldTarget);
-  renderer.render(interactionFieldScene, interactionFieldCamera);
-  renderer.setRenderTarget(null);
-  waterUniforms.uInteractionFieldMap.value = interactionFieldTarget.texture;
+  renderFieldPass(interactionFieldMaterial, interactionFieldTarget);
 }
 
 export function disposeInteractionField() {
   interactionFieldTarget.dispose();
   interactionFieldMaterial.dispose();
-  interactionFieldQuad.geometry.dispose();
 }

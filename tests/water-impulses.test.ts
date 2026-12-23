@@ -11,16 +11,18 @@ describe("WaterImpulseQueue", () => {
     queue.enqueue(4, 0, 0.2, 0.4);
 
     expect(queue.count).toBe(3);
-    expect(Array.from(queue.entries()).map((impulse) => impulse.x)).toEqual([2, 3, 4]);
+    expect(queue.slots.map((slot) => slot.x).sort()).toEqual([2, 3, 4]);
   });
 
-  test("clear removes queued impulses before the next simulation step", () => {
+  test("fills from the first slot again once cleared", () => {
     const queue = new WaterImpulseQueue(4);
 
     queue.enqueue(1, 2, 0.3, 0.4);
     queue.clear();
-
     expect(queue.count).toBe(0);
-    expect(Array.from(queue.entries())).toEqual([]);
+
+    queue.enqueue(5, 6, 0.7, 0.8);
+    expect(queue.count).toBe(1);
+    expect(queue.slots[0].toArray()).toEqual([5, 6, 0.7, 0.8]);
   });
 });

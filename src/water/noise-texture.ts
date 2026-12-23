@@ -1,17 +1,14 @@
 import * as THREE from "three";
 import { waterUniforms } from "./uniforms";
 
-// A tiling value-noise texture shared by the full-screen water and floor
-// shaders. They previously evaluated hash-sin value noise in ALU a dozen
-// times per pixel; a small repeating texture lookup is cheaper (especially
-// on mobile GPUs) and avoids the sin-hash precision artifacts some drivers
-// show at large arguments. The bake matches the old function: unit lattice,
-// smoothstep interpolation, sampled in the shader as noise(p) =
-// texture(uNoiseMap, p / NOISE_PERIOD).
+// A tiling value-noise texture shared by the jets and the room's shaders. One
+// small repeating lookup is cheaper than hashing in the shader, and free of the
+// precision artifacts sin hashes show at large arguments. Unit lattice,
+// smoothstep interpolation, sampled as noise(p) = texture(uNoiseMap, p / noisePeriod).
 const noiseTextureSize = 256;
 
-// The world-space repeat length of the noise, in old-valueNoise argument
-// units. Interpolated into shaders as an inverse scale.
+// How many lattice cells the noise runs before it repeats. Interpolated into
+// shaders as an inverse scale.
 export const noisePeriod = 32;
 
 function latticeHash(x: number, y: number, seed: number) {
