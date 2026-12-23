@@ -4,38 +4,28 @@ import * as THREE from "three";
 import { createInstancedBowlShellGeometry } from "../../src/bowls/geometry";
 import { bowlLatheSegments } from "../../src/config";
 
-// --- Porcelain look, mirrored from src/bowls/materials.ts --------------------
-// Kept as local constants (rather than importing the shared material) so the
-// generator stays clear of the water-simulation uniform chain that module pulls
-// in. If the piece's porcelain is retuned, mirror the change here.
-const porcelainBaseColor = 0xf4efe3;
-const porcelainBaseRoughness = 0.54;
-const porcelainBaseClearcoat = 0.42;
-
+// The glaze of src/room/porcelain.ts, copied because that material's shader
+// needs the whole room around it. If the piece's porcelain is retuned, mirror
+// the change here.
 function createPorcelainMaterial() {
   return new THREE.MeshPhysicalMaterial({
-    color: porcelainBaseColor,
-    roughness: porcelainBaseRoughness,
+    color: new THREE.Color().setRGB(0.875, 0.85, 0.8),
+    roughness: 0.55,
     metalness: 0,
-    clearcoat: porcelainBaseClearcoat,
-    clearcoatRoughness: 0.28,
-    reflectivity: 0.48,
     ior: 1.48,
-    side: THREE.DoubleSide,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.12,
   });
 }
 
-// Lighting mirrored from src/core/lighting.ts (only the two lights that
-// actually contribute — fill/rim ship at intensity 0).
+// Studio light for a single bowl on black, not the light of the hall.
 function addLighting(scene: THREE.Scene) {
   const hemisphere = new THREE.HemisphereLight(0xf7ffff, 0x006f90, 1.25);
   scene.add(hemisphere);
 
   const key = new THREE.DirectionalLight(0xfff2dc, 3.35);
   key.position.set(-1.45, 12, 0.95);
-  key.up.set(0, 0, 1);
   scene.add(key);
-  scene.add(key.target);
 }
 
 // --- Scene -------------------------------------------------------------------
