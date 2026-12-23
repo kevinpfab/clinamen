@@ -11,7 +11,6 @@ export type BasinJetSource = {
   directionY: number;
   radius: number;
   strength: number;
-  markerWidth: number;
   phase: number;
 };
 
@@ -329,7 +328,6 @@ function getCenteredJetSources(poolRadius: number): BasinJetSource[] {
       directionY: direction.y,
       radius: radius * 0.044,
       strength: 0.018 + (index === centerBottomJetIndex ? 0.004 : 0),
-      markerWidth: radius * 0.012,
       phase: index * 0.73,
     };
   });
@@ -345,7 +343,6 @@ function getCenteredJetSources(poolRadius: number): BasinJetSource[] {
       directionY: direction.y,
       radius: radius * 0.044,
       strength: 0.023,
-      markerWidth: radius * 0.011,
       phase: 2.4 + index * 0.81,
     };
   });
@@ -368,7 +365,6 @@ function getRingJetSources(poolRadius: number): BasinJetSource[] {
       directionY: direction.y,
       radius: radius * (0.052 + (index % 3) * 0.004),
       strength: 0.026 + alternatingStrength,
-      markerWidth: radius * 0.012,
       phase: index * 0.79,
     };
   });
@@ -389,7 +385,6 @@ function getSingularityJetSources(poolRadius: number): BasinJetSource[] {
       directionY: direction.y,
       radius: radius * (0.050 + (index % 3) * 0.004),
       strength: 0.027 + alternatingStrength,
-      markerWidth: radius * 0.012,
       phase: 1.2 + index * 0.77,
     };
   });

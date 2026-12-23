@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { bowlImpactRimInnerRadius, bowlLatheSegments } from "../config";
-import type { BowlShellProfile } from "./types";
 import { getBowlHeight } from "./tuning";
 
 // Shared bowl profiles. The render path instances these unit-radius geometries
@@ -14,7 +13,7 @@ const wallSteps = 10;
 // below 1.0 wraps the rim's outer edge without running down the main bowl.
 const heroRimOuterDrape = 0.96;
 
-export function getBowlRimRoundness(radius: number) {
+function getBowlRimRoundness(radius: number) {
   return Math.max(0.018, radius * 0.030);
 }
 
@@ -22,7 +21,7 @@ export function getBowlRimY(radius: number) {
   return getBowlHeight(radius) + getBowlRimRoundness(radius);
 }
 
-export function createBowlShellProfile(radius: number): BowlShellProfile {
+function createBowlShellProfile(radius: number) {
   const height = getBowlHeight(radius);
   const rimRoundness = getBowlRimRoundness(radius);
 

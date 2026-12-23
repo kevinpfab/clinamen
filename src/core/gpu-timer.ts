@@ -5,7 +5,7 @@ type DisjointTimerQueryWebGL2 = {
   GPU_DISJOINT_EXT: number;
 };
 
-export type GpuTimingStatus = "available" | "pending" | "unsupported" | "disjoint";
+type GpuTimingStatus = "available" | "pending" | "unsupported" | "disjoint";
 
 export type GpuTimingSnapshot = {
   status: GpuTimingStatus;
@@ -34,7 +34,7 @@ const unsupportedGpuTiming: GpuTimingSnapshot = {
   sampleCount: 0,
 };
 
-export class GpuFrameTimer {
+class GpuFrameTimer {
   private readonly gl: WebGL2RenderingContext | null;
   private readonly extension: DisjointTimerQueryWebGL2 | null;
   private readonly pendingQueries: PendingGpuQuery[] = [];

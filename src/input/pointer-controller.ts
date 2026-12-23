@@ -10,11 +10,12 @@ import {
   maxDragWorldSpeed,
   velocityWorldScale,
 } from "../config";
-import { camera, renderer } from "../core/stage";
+import { renderer } from "../core/stage";
 import { applyCameraOrbit, cameraOrbit } from "../core/camera-controls";
 import type { BowlSystem } from "../bowls/system";
 import type { BowlBody } from "../bowls/types";
 import type { CameraOrbitDragState, DragState } from "./types";
+import { getPointerWaterPoint } from "./water-point";
 import {
   emitDragReleaseRipple,
   updateDragWaterInteraction,
@@ -29,11 +30,6 @@ export type PointerController = {
   cancelInteractions: () => void;
   dispose: () => void;
 };
-
-const pointerNdc = new THREE.Vector2();
-const pointerWorld = new THREE.Vector3();
-const pointerRaycaster = new THREE.Raycaster();
-const waterInteractionPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 export function createPointerController(deps: PointerControllerDeps): PointerController {
   let dragState: DragState | null = null;
@@ -51,25 +47,6 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     disposers.push(() => {
       renderer.domElement.removeEventListener(type, listener, options);
     });
-  }
-
-  function syncCamera() {
-    applyCameraOrbit();
-  }
-
-  function getPointerWaterPoint(event: PointerEvent) {
-    const rect = renderer.domElement.getBoundingClientRect();
-    pointerNdc.set(
-      ((event.clientX - rect.left) / rect.width) * 2 - 1,
-      -(((event.clientY - rect.top) / rect.height) * 2 - 1),
-    );
-    pointerRaycaster.setFromCamera(pointerNdc, camera);
-
-    if (!pointerRaycaster.ray.intersectPlane(waterInteractionPlane, pointerWorld)) {
-      return null;
-    }
-
-    return new THREE.Vector2(pointerWorld.x, pointerWorld.z);
   }
 
   function pushDragSample(state: DragState, point: THREE.Vector2, time: number) {
@@ -133,18 +110,21 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     state.releaseVelocity.lerp(recentVelocity, blend);
   }
 
-  function getDragVelocity(state: DragState) {
-    return state.releaseVelocity.clone();
-  }
-
   function moveDraggedBowl(state: DragState, point: THREE.Vector2, time: number) {
     const previous = new THREE.Vector2(state.bowl.mesh.position.x, state.bowl.mesh.position.z);
     const target = deps.bowlSystem.clampPointToBounds(state.bowl, point.add(state.offset));
     state.bowl.mesh.position.x = target.x;
     state.bowl.mesh.position.z = target.y;
     pushDragSample(state, target, time);
-    state.bowl.velocity.copy(getDragVelocity(state));
+    state.bowl.velocity.copy(state.releaseVelocity);
     updateDragWaterInteraction(state, previous, target, time);
+  }
+
+  function releasePointer(pointerId: number) {
+    if (renderer.domElement.hasPointerCapture(pointerId)) {
+      renderer.domElement.releasePointerCapture(pointerId);
+    }
+    renderer.domElement.classList.remove("is-dragging");
   }
 
   function startCameraOrbitDrag(event: PointerEvent) {
@@ -176,7 +156,7 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
       cameraOrbit.maxPitch,
     );
     cameraOrbit.hasUserControl = true;
-    syncCamera();
+    applyCameraOrbit();
   }
 
   function finishCameraOrbitDrag(event: PointerEvent) {
@@ -185,11 +165,7 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     }
 
     event.preventDefault();
-    if (renderer.domElement.hasPointerCapture(event.pointerId)) {
-      renderer.domElement.releasePointerCapture(event.pointerId);
-    }
-
-    renderer.domElement.classList.remove("is-dragging");
+    releasePointer(event.pointerId);
     cameraOrbitDragState = null;
   }
 
@@ -197,10 +173,7 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     if (!cameraOrbitDragState) {
       return;
     }
-    if (renderer.domElement.hasPointerCapture(cameraOrbitDragState.pointerId)) {
-      renderer.domElement.releasePointerCapture(cameraOrbitDragState.pointerId);
-    }
-    renderer.domElement.classList.remove("is-dragging");
+    releasePointer(cameraOrbitDragState.pointerId);
     cameraOrbitDragState = null;
   }
 
@@ -208,10 +181,7 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     if (!dragState) {
       return;
     }
-    if (renderer.domElement.hasPointerCapture(dragState.pointerId)) {
-      renderer.domElement.releasePointerCapture(dragState.pointerId);
-    }
-    renderer.domElement.classList.remove("is-dragging");
+    releasePointer(dragState.pointerId);
     dragState = null;
   }
 
@@ -256,7 +226,7 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
       cameraOrbit.maxDistance,
     );
     cameraOrbit.hasUserControl = true;
-    syncCamera();
+    applyCameraOrbit();
   }
 
   function endPinch() {
@@ -284,7 +254,7 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
       cameraOrbit.maxDistance,
     );
     cameraOrbit.hasUserControl = true;
-    syncCamera();
+    applyCameraOrbit();
   }
 
   function handlePointerDown(event: PointerEvent) {
@@ -371,7 +341,7 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     releasedBowl.mesh.position.x = releaseTarget.x;
     releasedBowl.mesh.position.z = releaseTarget.y;
     pushDragSample(dragState, releaseTarget, releaseTime);
-    releasedBowl.velocity.copy(getDragVelocity(dragState));
+    releasedBowl.velocity.copy(dragState.releaseVelocity);
     deps.bowlSystem.addMomentum(releasedBowl, releasedBowl.velocity.length() * 4.2);
     emitDragReleaseRipple(dragState, releaseTime);
     releasedBowl.angularVelocity += THREE.MathUtils.clamp(
@@ -381,11 +351,7 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     ) * (releasedBowl.velocity.x >= 0 ? 1 : -1);
     deps.bowlSystem.keepInsideBounds(releasedBowl, 0.62);
 
-    if (renderer.domElement.hasPointerCapture(event.pointerId)) {
-      renderer.domElement.releasePointerCapture(event.pointerId);
-    }
-
-    renderer.domElement.classList.remove("is-dragging");
+    releasePointer(event.pointerId);
     dragState = null;
   }
 

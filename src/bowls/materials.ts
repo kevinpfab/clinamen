@@ -6,8 +6,8 @@ import {
 } from "../config";
 
 // The blush and rim flare of a struck bowl.
-export const porcelainPulseWarmColor = new THREE.Color(0xff9f72);
-export const porcelainPulseCoolColor = new THREE.Color(0x70f4ff);
+const porcelainPulseWarmColor = new THREE.Color(0xff9f72);
+const porcelainPulseCoolColor = new THREE.Color(0x70f4ff);
 export const bowlResonancePulseLifetime = 0.68;
 const bowlPulseEnvelopeLimit = 1.25 * bowlImpactColorIntensity;
 const bowlPulseMixLimit = THREE.MathUtils.clamp(0.64 * bowlImpactColorIntensity, 0.64, 0.92);

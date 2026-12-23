@@ -1,17 +1,8 @@
 import * as THREE from "three";
-import { rendererAntialias, rendererPixelRatioLimit } from "../config";
+import { rendererPixelRatioLimit } from "../config";
 
 // The Stage owns the foundational Three.js singletons — renderer, scene, camera,
 // clock — plus the DOM mount. main.ts creates it before loading scene systems.
-export type Stage = {
-  app: HTMLDivElement;
-  clock: THREE.Clock;
-  scene: THREE.Scene;
-  renderer: THREE.WebGLRenderer;
-  camera: THREE.PerspectiveCamera;
-};
-
-export let app: HTMLDivElement;
 export let clock: THREE.Clock;
 export let scene: THREE.Scene;
 
@@ -20,11 +11,16 @@ export const cameraTarget = new THREE.Vector3(0, 0, 0);
 
 export let renderer: THREE.WebGLRenderer;
 export let camera: THREE.PerspectiveCamera;
-let stage: Stage | null = null;
+// Set once the stage is up.
+let app: HTMLDivElement | null = null;
+
+export function getWindowAspect() {
+  return window.innerWidth / Math.max(1, window.innerHeight);
+}
 
 function createRenderer() {
   const nextRenderer = new THREE.WebGLRenderer({
-    antialias: rendererAntialias,
+    antialias: true,
     alpha: false,
     powerPreference: "high-performance",
   });
@@ -39,7 +35,7 @@ function createRenderer() {
 function createCamera() {
   const nextCamera = new THREE.PerspectiveCamera(
     38,
-    window.innerWidth / Math.max(1, window.innerHeight),
+    getWindowAspect(),
     0.1,
     80,
   );
@@ -48,45 +44,36 @@ function createCamera() {
   return nextCamera;
 }
 
-export function createStage(): Stage {
-  if (stage) {
+export function createStage() {
+  if (app) {
     if (!renderer.domElement.isConnected) {
       app.appendChild(renderer.domElement);
     }
-    return stage;
+    return;
   }
 
-  const appElement = document.querySelector<HTMLDivElement>("#app");
-  if (!appElement) {
+  const container = document.querySelector<HTMLDivElement>("#app");
+  if (!container) {
     throw new Error("clinamen could not find its app container.");
   }
 
-  app = appElement;
   clock = new THREE.Clock();
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
   cameraTarget.set(0, 0, 0);
   renderer = createRenderer();
   camera = createCamera();
-  app.appendChild(renderer.domElement);
-
-  stage = {
-    app,
-    clock,
-    scene,
-    renderer,
-    camera,
-  };
-  return stage;
+  container.appendChild(renderer.domElement);
+  app = container;
 }
 
 export function disposeStage() {
-  if (!stage) {
+  if (!app) {
     return;
   }
 
   renderer.domElement.remove();
   renderer.dispose();
   scene.clear();
-  stage = null;
+  app = null;
 }

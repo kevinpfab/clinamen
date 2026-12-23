@@ -31,10 +31,3 @@ export type BowlBody = {
   // double-expose the additive glow.
   rimFlareSuppressed?: boolean;
 };
-
-export type BowlShellProfile = {
-  full: THREE.Vector2[];
-  outer: THREE.Vector2[];
-  inner: THREE.Vector2[];
-  rimY: number;
-};

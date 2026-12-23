@@ -12,7 +12,7 @@ export type BowlContactState = {
   lastSeenAt: number;
 };
 
-export type BowlCollisionSettings = {
+type BowlCollisionSettings = {
   iterations: number;
   contactPadding: number;
   contactSlop: number;

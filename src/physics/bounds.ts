@@ -1,4 +1,4 @@
-export type CircularBoundaryContactInput = {
+type CircularBoundaryContactInput = {
   x: number;
   z: number;
   vx: number;

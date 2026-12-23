@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { camera, cameraTarget } from "./stage";
 import { isMobilePerformanceTarget } from "../config";
 import type { CameraOrbitState } from "../input/types";
+import { getWaterSurfaceRadius } from "./world";
 
 // Orbit camera state and the math that frames the pool responsively. Pointer and
 // pinch handlers mutate cameraOrbit and call applyCameraOrbit to recompute the view.
@@ -48,6 +49,45 @@ export function getPoolFitDistance(radius: number, fovDeg: number, aspect: numbe
   const halfAngle = Math.min(halfVertical, halfHorizontal);
   const margin = 1.1;
   return (radius * margin) / Math.sin(halfAngle);
+}
+
+// The resting view of the whole pool for a window of this shape.
+export function getOverviewPose(aspect: number) {
+  const { fov, azimuth, pitch, distance } = getResponsiveCameraDefaults(aspect);
+  if (aspect >= 1) {
+    return { azimuth, pitch, distance };
+  }
+
+  const fitDistance = getPoolFitDistance(getWaterSurfaceRadius(), fov, aspect);
+  return { azimuth, pitch, distance: Math.max(distance, fitDistance) };
+}
+
+// Fits the camera to the window. Once the visitor has moved it, the view stays
+// theirs and is only kept within reach.
+export function frameCamera(aspect: number) {
+  const { fov, distance } = getResponsiveCameraDefaults(aspect);
+  const waterSurfaceRadius = getWaterSurfaceRadius();
+  camera.aspect = aspect;
+  camera.fov = fov;
+  cameraOrbit.minDistance = Math.max(waterSurfaceRadius * 0.88, 6.8);
+  cameraOrbit.maxDistance = Math.max(distance * 2.2, waterSurfaceRadius * 3.4);
+
+  if (!cameraOrbit.hasUserControl) {
+    Object.assign(cameraOrbit, getOverviewPose(aspect));
+  }
+
+  cameraOrbit.pitch = THREE.MathUtils.clamp(
+    cameraOrbit.pitch,
+    cameraOrbit.minPitch,
+    cameraOrbit.maxPitch,
+  );
+  cameraOrbit.distance = THREE.MathUtils.clamp(
+    cameraOrbit.distance,
+    cameraOrbit.minDistance,
+    cameraOrbit.maxDistance,
+  );
+  camera.updateProjectionMatrix();
+  applyCameraOrbit();
 }
 
 export function applyCameraOrbit() {

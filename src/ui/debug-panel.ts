@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { DebugSlider } from "./types";
+import { isMobilePerformanceTarget } from "../config";
 
 type DebugPanelDeps = {
   getMasterVolume: () => number;
@@ -18,8 +18,6 @@ type DebugPanelDeps = {
   playTestTone: () => Promise<void>;
 };
 
-// Development-only tuning panel: audio levels, bowl count, and size range, plus
-// a test-tone button. Hidden in production and on coarse-pointer devices.
 function createDebugSlider(options: {
   label: string;
   min: number;
@@ -28,7 +26,7 @@ function createDebugSlider(options: {
   value: number;
   format: (value: number) => string;
   onInput: (value: number) => void;
-}): DebugSlider {
+}) {
   const element = document.createElement("label");
   element.className = "debug-slider";
 
@@ -59,8 +57,6 @@ function createDebugSlider(options: {
 
   return {
     element,
-    input,
-    value,
     setValue(nextValue: number) {
       input.value = String(nextValue);
       value.textContent = options.format(nextValue);
@@ -68,15 +64,10 @@ function createDebugSlider(options: {
   };
 }
 
-function isMobileDevice() {
-  return (
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(pointer: coarse)").matches
-  );
-}
-
+// Development-only tuning panel: audio levels, bowl count, and size range, plus
+// a test-tone button. Hidden on coarse-pointer devices.
 export function createDebugPanel(deps: DebugPanelDeps) {
-  if (!import.meta.env.DEV || isMobileDevice()) {
+  if (isMobilePerformanceTarget) {
     return;
   }
 
@@ -147,9 +138,6 @@ export function createDebugPanel(deps: DebugPanelDeps) {
     },
   });
 
-  let minSizeSlider: DebugSlider;
-  let maxSizeSlider: DebugSlider;
-
   const syncSizeSliders = () => {
     minSizeSlider.setValue(deps.getMinRadius());
     maxSizeSlider.setValue(deps.getMaxRadius());
@@ -178,7 +166,7 @@ export function createDebugPanel(deps: DebugPanelDeps) {
 
   const formatSize = (radius: number) => `${(radius * 2).toFixed(2)}d`;
 
-  minSizeSlider = createDebugSlider({
+  const minSizeSlider = createDebugSlider({
     label: "Smallest bowl",
     min: 0.22,
     max: 1.25,
@@ -190,7 +178,7 @@ export function createDebugPanel(deps: DebugPanelDeps) {
     },
   });
 
-  maxSizeSlider = createDebugSlider({
+  const maxSizeSlider = createDebugSlider({
     label: "Largest bowl",
     min: 0.32,
     max: 1.35,
