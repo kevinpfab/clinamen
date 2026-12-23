@@ -78,7 +78,6 @@ export const bowlEmergenceDepth = 1.35;
 // --- Motion / physics tuning ---
 export const velocityWorldScale = 4.2;
 export const maxDragWorldSpeed = 3.4;
-export const waterPlaneY = 0;
 // Objects on this layer appear in the water's planar reflection.
 export const mirrorLayer = 1;
 export const bowlImpactCooldown = 0.18;

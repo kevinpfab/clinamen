@@ -1,9 +1,5 @@
 import * as THREE from "three";
-import {
-  bowlHeightScale,
-  simulationSettings,
-  waterPlaneY,
-} from "../config";
+import { bowlHeightScale, simulationSettings } from "../config";
 import { getWaterSurfaceRadius } from "../core/world";
 
 // Bowls displace water the way real porcelain does, sitting about a third of
@@ -11,13 +7,14 @@ import { getWaterSurfaceRadius } from "../core/world";
 const floatingDraft = 0.3;
 
 // Pure mappings from a bowl index/radius to its physical height, resting plane,
-// drift bounds, and microtonal tone ratio.
+// drift bounds, and microtonal tone ratio. The water's surface is y = 0
+// everywhere.
 export function getBowlHeight(radius: number) {
   return radius * bowlHeightScale;
 }
 
 export function getBowlPlaneY(radius: number) {
-  return waterPlaneY - getBowlHeight(radius) * floatingDraft;
+  return -getBowlHeight(radius) * floatingDraft;
 }
 
 export function getBowlRadius(index: number, count: number) {

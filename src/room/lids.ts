@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { getWaterlineRadius } from "../bowls/geometry";
 import type { BowlBody } from "../bowls/types";
-import { maxWaterBowls, waterPlaneY } from "../config";
+import { maxWaterBowls } from "../config";
 
 const lidHeight = 0.004;
 const radiusSteps = 64;
@@ -37,9 +37,9 @@ export function createLids() {
       for (let i = 0; i < count; i += 1) {
         const { position } = bowls[i].mesh;
         const { radius } = bowls[i];
-        const size = radius * radiusAt((waterPlaneY - position.y) / radius);
+        const size = radius * radiusAt(-position.y / radius);
         matrix.makeScale(size, 1, size);
-        matrix.setPosition(position.x, waterPlaneY + lidHeight, position.z);
+        matrix.setPosition(position.x, lidHeight, position.z);
         mesh.setMatrixAt(i, matrix);
       }
       mesh.count = count;
