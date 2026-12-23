@@ -7,7 +7,9 @@ import type { WaterUniforms } from "./types";
 // is one instance so every pass reads the same time, ripples, and jets.
 export const waterUniforms: WaterUniforms = {
   uTime: { value: 0 },
-  // Brightness of the room's own light, which the intro raises from nothing.
+  // Dims the light in the room's own shaders. Tone-mapping exposure applies to
+  // them as well as to the porcelain, but exposure alone can't reach black: the
+  // windows would still show behind the title.
   uSceneDim: { value: 1 },
   uHeightMap: { value: null },
   uBowlFieldMap: { value: null },

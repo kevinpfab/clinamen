@@ -102,7 +102,9 @@ vec3 underwaterRadiance(vec3 p, vec3 ray, vec4 bowl) {
   vec3 light = SUN_IRRADIANCE * facing * 0.95 * sun + SKY_IRRADIANCE * mix(0.92, 0.55, onWall) * sky * corner;
   vec3 floorLight = lambert(liner, light);
 
-  // Beer-Lambert absorption down with the light and back up with the view.
+  // Beer-Lambert absorption down with the light and back up with the view. The
+  // sun's slant makes its real path 1.35 times the depth (1 / BENT_SUN.y); the
+  // shorter one is chosen by eye, for the warmth it leaves on the floor.
   vec3 lightPath = exp(ABSORPTION * q.y * 1.15);
   vec3 body = LINER_ALBEDO * (SUN_IRRADIANCE * SUN_DIRECTION.y * 0.030 + SKY_IRRADIANCE * 0.034);
   vec3 through = floorLight * lightPath * exp(-ABSORPTION * t) + body * (1.0 - exp(-t * vec3(0.8, 0.8, 0.8)));
