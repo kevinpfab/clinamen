@@ -2,6 +2,8 @@
 // enough to hold a soft image of the walls and windows.
 uniform vec4 uPoolData;
 uniform float uPixelAngle;
+uniform vec3 uSeenLow;
+uniform vec3 uSeenHigh;
 
 vec3 deckAlbedo(vec2 p, float blur) {
   // Long oak boards laid toward the far wall, each with its own tone.
@@ -14,14 +16,6 @@ vec3 deckAlbedo(vec2 p, float blur) {
   float joints = max(seam(p.x, 0.62, 0.008, blur), seam(p.y + shift * 3.0, 7.0, 0.008, blur));
   vec3 oak = mix(vec3(0.42, 0.27, 0.145), vec3(0.60, 0.42, 0.255), tone * 0.65 + grain * 0.35);
   return oak * (0.90 + fine * 0.18) * (1.0 - joints * 0.55);
-}
-
-// How far a ray travels before it leaves the room, measured on plan. Rays that
-// start outside look in through the near wall.
-float roomReach(vec3 ro, vec3 rd) {
-  vec3 ray = rd + vec3(0.00001, 0.00001, 0.00001);
-  vec3 ahead = mix(HALL_LOW, HALL_HIGH, step(0.0, ray));
-  return min((ahead.x - ro.x) / ray.x, (ahead.z - ro.z) / ray.z);
 }
 
 vec3 deckRadiance(vec3 p, vec3 normal) {
@@ -46,6 +40,8 @@ vec3 deckRadiance(vec3 p, vec3 normal) {
   mirrored = normalize(vec3(mirrored.x, max(abs(mirrored.y), 0.03), mirrored.z));
   float fresnel = 0.035 + 0.75 * pow(1.0 - unit(-dot(view, normal)), 5.0);
   float gloss = mix(DECK_GLOSS, 1.0, damp * 0.45);
-  vec3 sheen = roomRadiance(q, mirrored, 0.030) * fresnel * gloss;
+  // The floor runs to the walls as the camera sees them, under the real ceiling.
+  vec3 seenHigh = vec3(uSeenHigh.x, HALL_HIGH.y, uSeenHigh.z);
+  vec3 sheen = hallRadiance(q, mirrored, 0.030, uSeenLow, seenHigh) * fresnel * gloss;
   return (diffuse + sheen) * uSceneDim;
 }

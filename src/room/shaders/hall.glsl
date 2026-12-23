@@ -30,13 +30,16 @@ vec3 roomSky(vec3 rd) {
   return mix(sky, vec3(1.90, 1.75, 0.95), trees * 0.60);
 }
 
-vec3 roomRadiance(vec3 ro, vec3 rd, float blur) {
+// What a ray sees of a hall that fills the box from low to high. It must start
+// inside the box.
+vec3 hallRadiance(vec3 ro, vec3 rd, float blur, vec3 low, vec3 high) {
   vec3 ray = rd + vec3(0.00001, 0.00001, 0.00001);
   vec3 facing = sign(ray);
-  vec3 ahead = mix(HALL_LOW, HALL_HIGH, step(0.0, ray));
+  vec3 ahead = mix(low, high, step(0.0, ray));
   float tx = (ahead.x - ro.x) / ray.x;
   float tz = (ahead.z - ro.z) / ray.z;
-  float ty = mix(1000.0, (HALL_HIGH.y - ro.y) / ray.y, step(0.0, ray.y) * step(ro.y, HALL_HIGH.y));
+  // Rays that go down end on a wall too; the floor is drawn over them.
+  float ty = mix(1000.0, (high.y - ro.y) / ray.y, step(0.0, ray.y));
   float t = min(min(tx, tz), ty);
   float onX = step(tx, t);
   float onZ = step(tz, t) * (1.0 - onX);
@@ -56,9 +59,9 @@ vec3 roomRadiance(vec3 ro, vec3 rd, float blur) {
   float distanceFromWindows = unit((hit.x - HALL_LOW.x) / (HALL_HIGH.x - HALL_LOW.x));
   float reach = mix(1.05, 0.62, distanceFromWindows);
   float facingWindows = 0.62 + 0.50 * (onX * step(0.0, ray.x)) - 0.30 * onWindows;
-  float cornerY = 0.70 + 0.30 * smoothstep(0.0, 2.2, hit.y) * smoothstep(0.0, 2.0, HALL_HIGH.y - hit.y + onCeiling * 9.0);
-  float cornerX = 0.74 + 0.26 * smoothstep(0.0, 2.4, min(hit.x - HALL_LOW.x, HALL_HIGH.x - hit.x) + onX * 9.0);
-  float cornerZ = 0.74 + 0.26 * smoothstep(0.0, 2.4, min(hit.z - HALL_LOW.z, HALL_HIGH.z - hit.z) + onZ * 9.0);
+  float cornerY = 0.70 + 0.30 * smoothstep(0.0, 2.2, hit.y) * smoothstep(0.0, 2.0, high.y - hit.y + onCeiling * 9.0);
+  float cornerX = 0.74 + 0.26 * smoothstep(0.0, 2.4, min(hit.x - low.x, high.x - hit.x) + onX * 9.0);
+  float cornerZ = 0.74 + 0.26 * smoothstep(0.0, 2.4, min(hit.z - low.z, high.z - hit.z) + onZ * 9.0);
   float sun = max(dot(normal, SUN_DIRECTION), 0.0) * sunGate(hit + normal * 0.02);
   float glimmer = poolGlimmer(vec2(along, up));
   float glimmerReach = onCeiling * exp(-dot(hit.xz, hit.xz) * 0.010) + (1.0 - onCeiling) * exp(-max(hit.y, 0.0) * 0.16) * 0.7;
@@ -68,8 +71,14 @@ vec3 roomRadiance(vec3 ro, vec3 rd, float blur) {
     + SUN_IRRADIANCE * vec3(1.0, 0.80, 0.58) * 0.040 * cornerY;
   vec3 wall = lambert(plaster, light);
 
+  // The wall may run on past the hall (seen-hall.ts), but the windows don't.
   float reveal = onWindows * band(fromWindow(hit.z), -1.95, 1.95, 0.02 + footprint)
-    * band(hit.y, 0.15, 9.7, 0.02 + footprint);
+    * band(hit.y, 0.15, 9.7, 0.02 + footprint)
+    * band(hit.z, HALL_LOW.z, HALL_HIGH.z, 0.02 + footprint);
   wall = mix(wall, vec3(0.52, 0.48, 0.42), reveal * 0.8);
   return mix(wall, roomSky(rd), onWindows * windowPanes(hit.zy, 0.006 + footprint));
+}
+
+vec3 roomRadiance(vec3 ro, vec3 rd, float blur) {
+  return hallRadiance(ro, rd, blur, HALL_LOW, HALL_HIGH);
 }

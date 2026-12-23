@@ -32,10 +32,13 @@ export function createBackdrop(uniforms: Record<string, THREE.IUniform>) {
       varying vec3 vRay;
       ${hallShaderGlsl}
       uniform float uPixelAngle;
+      uniform vec3 uSeenLow;
+      uniform vec3 uSeenHigh;
 
       void main() {
         ${skipDarkGlsl}
-        vec3 light = roomRadiance(cameraPosition * uRoomScale, normalize(vRay), uPixelAngle);
+        vec3 eye = cameraPosition * uRoomScale;
+        vec3 light = hallRadiance(eye, normalize(vRay), uPixelAngle, uSeenLow, uSeenHigh);
         gl_FragColor = vec4(light * uSceneDim, 1.0);
         ${finishGlsl}
       }

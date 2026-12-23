@@ -66,14 +66,15 @@ export function getOverviewPose(aspect: number) {
 // theirs and is only kept within reach.
 export function frameCamera(aspect: number) {
   const { fov, distance } = getResponsiveCameraDefaults(aspect);
-  const waterSurfaceRadius = getWaterSurfaceRadius();
+  const overview = getOverviewPose(aspect);
   camera.aspect = aspect;
   camera.fov = fov;
-  cameraOrbit.minDistance = Math.max(waterSurfaceRadius * 0.88, 6.8);
-  cameraOrbit.maxDistance = Math.max(distance * 2.2, waterSurfaceRadius * 3.4);
+  cameraOrbit.minDistance = Math.max(getWaterSurfaceRadius() * 0.88, 6.8);
+  // In a very narrow window the resting view alone is farther away than that.
+  cameraOrbit.maxDistance = Math.max(distance * 2.2, overview.distance);
 
   if (!cameraOrbit.hasUserControl) {
-    Object.assign(cameraOrbit, getOverviewPose(aspect));
+    Object.assign(cameraOrbit, overview);
   }
 
   cameraOrbit.pitch = THREE.MathUtils.clamp(

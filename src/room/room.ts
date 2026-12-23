@@ -12,6 +12,7 @@ import { createLids } from "./lids";
 import { createMirror } from "./mirror";
 import { createRoomPorcelain } from "./porcelain";
 import { createRippleTexture } from "./ripple-texture";
+import { createSeenHall } from "./seen-hall";
 import { roomSettings } from "./settings";
 import { createWater } from "./water";
 
@@ -30,6 +31,7 @@ export function createRoom(lighting: LightingSystem) {
   const ripples = createRippleTexture();
   const cells = createBowlCellMap();
   const mirror = createMirror();
+  const seenHall = createSeenHall();
   const uniforms: Record<string, THREE.IUniform> = {
     uTime: waterUniforms.uTime,
     uSceneDim: waterUniforms.uSceneDim,
@@ -40,6 +42,8 @@ export function createRoom(lighting: LightingSystem) {
     uBowlCells: { value: cells.texture },
     uRoomScale: { value: 1 },
     uPixelAngle: { value: 0 },
+    uSeenLow: { value: seenHall.low },
+    uSeenHigh: { value: seenHall.high },
   };
 
   const environment = captureEnvironment(uniforms);
@@ -69,6 +73,7 @@ export function createRoom(lighting: LightingSystem) {
       const fov = THREE.MathUtils.degToRad(camera.fov);
       renderer.getDrawingBufferSize(drawingSize);
       uniforms.uPixelAngle.value = (2 * Math.tan(fov / 2)) / drawingSize.y;
+      seenHall.update(uniforms.uRoomScale.value);
       lids.update(bowls);
       cells.update(bowls);
       mirror.update();
