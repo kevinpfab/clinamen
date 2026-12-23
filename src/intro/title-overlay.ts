@@ -10,8 +10,10 @@ export function createTitleOverlay() {
   const word = document.createElement("div");
   word.className = "intro__word";
 
-  const title = document.createElement("h1");
+  // The page has its own lasting heading; these are its picture.
+  const title = document.createElement("div");
   title.className = "intro__title";
+  title.setAttribute("aria-hidden", "true");
   title.textContent = "clinamen";
 
   const reflection = document.createElement("div");
@@ -21,7 +23,7 @@ export function createTitleOverlay() {
 
   const hint = document.createElement("p");
   hint.className = "intro__hint";
-  hint.textContent = "touch the bowl three times to begin";
+  hint.textContent = "touch the bowl or press enter three times to begin";
 
   word.append(title, reflection, hint);
 

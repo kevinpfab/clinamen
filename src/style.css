@@ -169,6 +169,16 @@ body.is-intro #app::after {
   transition: opacity 1.8s ease;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* --- Intro title sequence --- */
 
 body.is-intro canvas {
@@ -178,7 +188,11 @@ body.is-intro canvas {
 body.is-intro .basin-control,
 body.is-intro .basin-attribution {
   opacity: 0;
-  pointer-events: none;
+}
+
+/* Out of the tab order too, so Enter strikes the bowl and nothing unseen. */
+body.is-intro .basin-control {
+  visibility: hidden;
 }
 
 .intro {
@@ -252,6 +266,17 @@ body.is-intro .basin-attribution {
   padding-left: 0.3em;
   text-align: center;
   white-space: nowrap;
+}
+
+/* A phone on its side: keep the hint and the notice apart. */
+@media (max-height: 420px) {
+  .intro__hint {
+    margin-top: 8px;
+  }
+
+  .intro__notice {
+    bottom: calc(env(safe-area-inset-bottom) + 10px);
+  }
 }
 
 /* Basin notation: bare porcelain glyphs resting in the corner vignette. No

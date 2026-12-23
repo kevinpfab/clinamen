@@ -185,13 +185,6 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
     strikeAzimuth = titleAzimuth;
     strikeDirection = direction;
     overlay.fadeOut();
-
-    if (reducedMotion) {
-      for (const entry of emergenceEntries) {
-        entry.bowl.emergence = 1;
-        entry.rippled = true;
-      }
-    }
   }
 
   function handlePointerDown(event: PointerEvent) {
@@ -334,6 +327,13 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
           targetY * (1 - cameraEase),
         );
         darkness.lift(smootherstep(exposureProgress));
+      }
+
+      // With reduced motion the camera cuts, and the bowls are simply there.
+      if (reducedMotion && cameraProgress >= 1) {
+        for (const entry of emergenceEntries) {
+          entry.bowl.emergence = 1;
+        }
       }
 
       if (!handedOff && cameraProgress >= 1 && exposureProgress >= 1) {
