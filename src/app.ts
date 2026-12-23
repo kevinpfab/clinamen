@@ -51,6 +51,7 @@ let waterSimulationAccumulator = 0;
 let disposed = false;
 let elapsed = 0;
 let lastTickAt: number | null = null;
+let appliedDevicePixelRatio = 0;
 let lastAnimationFrameAt = performance.now();
 const resolutionGovernor = new ResolutionGovernor();
 const diagnostics = import.meta.env.DEV ? createFrameDiagnostics() : null;
@@ -65,6 +66,7 @@ function clearWaterState() {
 }
 
 function applyResolution() {
+  appliedDevicePixelRatio = window.devicePixelRatio;
   const pixelRatio = Math.min(
     window.devicePixelRatio,
     rendererPixelRatioLimit,
@@ -171,6 +173,10 @@ function animate(now: DOMHighResTimeStamp) {
   animationFrame = window.requestAnimationFrame(animate);
   const rafDelta = now - lastAnimationFrameAt;
   lastAnimationFrameAt = now;
+  // Moving to another screen changes the pixel ratio without a resize event.
+  if (window.devicePixelRatio !== appliedDevicePixelRatio) {
+    applyResolution();
+  }
   // Resizing clears the canvas, so it has to happen before this frame draws.
   if (governResolution(rafDelta)) {
     applyResolution();
