@@ -51,6 +51,7 @@ import { disposeWaveState, updateWaveState } from "./water/wave-state";
 import { disposeNoiseTexture } from "./water/noise-texture";
 import { BasinAudio } from "./audio/basin-audio";
 import { EventBus, type BasinEvents } from "./core/events";
+import { ResolutionGovernor } from "./core/resolution-governor";
 import { createGpuFrameTimer, type GpuTimingSnapshot } from "./core/gpu-timer";
 import { BowlSystem } from "./bowls/system";
 import { createPointerController, type PointerController } from "./input/pointer-controller";
@@ -73,6 +74,7 @@ let disposed = false;
 const waterSimulationFixedStep = waterSimulationStep;
 const maxWaterSimulationSubsteps = waterSimulationMaxSubsteps;
 
+const resolutionGovernor = new ResolutionGovernor();
 const frameDiagnosticsEnabled = import.meta.env.DEV;
 const gpuFrameTimer = frameDiagnosticsEnabled ? createGpuFrameTimer(renderer) : null;
 let fpsCounter: FpsCounter | null = null;
@@ -206,6 +208,17 @@ function clearWaterState() {
   clearWaterSimulation();
 }
 
+function applyResolution() {
+  const pixelRatio = Math.min(
+    window.devicePixelRatio,
+    rendererPixelRatioLimit,
+    resolutionGovernor.cap,
+  );
+  renderer.setPixelRatio(pixelRatio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  flowJetAerationUniforms.uPixelRatio.value = pixelRatio;
+}
+
 function updateWorldSize() {
   const aspect = window.innerWidth / Math.max(1, window.innerHeight);
   const poolDiameter = aspect < 1 ? 9.8 : aspect < 1.08 ? 12.8 : 14.4;
@@ -264,10 +277,7 @@ function updateWorldSize() {
     waterSurfaceRadius,
     Math.max(0.46, waterSurfaceRadius * 0.084),
   );
-  const pixelRatio = Math.min(window.devicePixelRatio, rendererPixelRatioLimit);
-  renderer.setPixelRatio(pixelRatio);
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  flowJetAerationUniforms.uPixelRatio.value = pixelRatio;
+  applyResolution();
   bowlSystem.keepAllInsideBounds();
 }
 
@@ -323,10 +333,11 @@ function updateWaterSimulationForFrame(delta: number) {
 
 function animate(now: DOMHighResTimeStamp) {
   animationFrame = window.requestAnimationFrame(animate);
-  let rafDelta = 0;
-  if (frameDiagnosticsEnabled) {
-    rafDelta = now - lastAnimationFrameAt;
-    lastAnimationFrameAt = now;
+  const rafDelta = now - lastAnimationFrameAt;
+  lastAnimationFrameAt = now;
+  // Resizing clears the canvas, so it has to happen before this frame draws.
+  if (resolutionGovernor.sample(rafDelta, renderer.getPixelRatio())) {
+    applyResolution();
   }
   const frameWorkStartedAt = frameDiagnosticsEnabled ? performance.now() : 0;
   let stepStartedAt = frameWorkStartedAt;
