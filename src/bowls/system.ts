@@ -173,6 +173,10 @@ export class BowlSystem {
     this.bowlInstances?.update(this.bowlsInternal);
   }
 
+  compilePorcelain() {
+    this.bowlInstances?.compilePorcelain();
+  }
+
   findAtPoint(point: THREE.Vector2) {
     let selectedBowl: BowlBody | null = null;
     let selectedDistance = Number.POSITIVE_INFINITY;

@@ -114,7 +114,7 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
       + pseudoRandom(entry.bowl.id * 7.31 + 1.7) * emergenceJitter;
   }
 
-  const darkness = createDarkness(deps.lighting.key);
+  const darkness = createDarkness(deps.lighting.key, deps.bowlSystem);
   const heroRim = createHeroRim(hero);
   document.body.classList.add("is-intro");
   const overlay = createTitleOverlay();

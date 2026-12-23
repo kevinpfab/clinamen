@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mirrorLayer } from "../config";
+import { camera, renderer, scene } from "../core/stage";
 import type { BowlBody } from "./types";
 import {
   createInstancedBowlRimGeometry,
@@ -125,6 +126,11 @@ export class BowlInstanceRenderer {
       attribute.addUpdateRange(0, flareCount * attribute.itemSize);
       attribute.needsUpdate = true;
     }
+  }
+
+  // Builds the porcelain's program for the lights the scene has right now.
+  compilePorcelain() {
+    renderer.compile(this.shells, camera, scene);
   }
 
   dispose() {

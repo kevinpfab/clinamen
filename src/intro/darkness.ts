@@ -1,13 +1,14 @@
 import * as THREE from "three";
+import type { BowlSystem } from "../bowls/system";
 import type { LightingSystem } from "../core/lighting";
-import { camera, renderer, scene } from "../core/stage";
+import { renderer, scene } from "../core/stage";
 import { waterUniforms } from "../water/uniforms";
 import { logLerp } from "./easing";
 
-// Exposure reaches the lit materials (porcelain); uSceneDim reaches the unlit
-// custom shaders (the hall, water, floor). The power curve roughly matches
-// ACES crush so both fade in step. It starts from exactly zero, because even a
-// trace of light would show the bright windows behind the title.
+// Exposure dims everything on screen. uSceneDim dims the room's own light on
+// top of that, but not the spotlights, so in the title only their bowl shows.
+// It starts from exactly zero, because even a trace of light would show the
+// bright windows behind the title.
 const titleExposure = 0.055;
 const sceneDimExponent = 1.25;
 const titleDim = titleExposure ** sceneDimExponent;
@@ -28,7 +29,7 @@ function setExposure(exposure: number) {
 }
 
 // The dark of the title, with light only on the bowl at the pool's center.
-export function createDarkness(sun: LightingSystem["key"]) {
+export function createDarkness(sun: LightingSystem["key"], bowlSystem: BowlSystem) {
   // Both lights sit on the camera's center axis (x = 0): off-axis light in a
   // black frame shifts the bowl's lit silhouette sideways and makes a
   // perfectly centered bowl read as off-center.
@@ -46,12 +47,12 @@ export function createDarkness(sun: LightingSystem["key"]) {
   setExposure(titleExposure);
 
   // Lit programs are specialized by light count, so removing the two spotlights
-  // at hand-off would compile new ones just as the first bowls surface. Build
-  // those variants early, while the title screen is still.
+  // at hand-off would compile a new one just as the first bowls surface. Build
+  // it early, while the title screen is still. Only the porcelain is lit.
   const warmupTimer = window.setTimeout(() => {
     spotlight.visible = false;
     fillLight.visible = false;
-    renderer.compile(scene, camera);
+    bowlSystem.compilePorcelain();
     spotlight.visible = true;
     fillLight.visible = true;
   }, warmupDelayMs);
