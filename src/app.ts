@@ -305,6 +305,7 @@ bowlSystem.rebuild();
 const skipIntro = import.meta.env.DEV &&
   new URLSearchParams(window.location.search).has("skipIntro");
 if (skipIntro) {
+  document.body.classList.remove("is-intro");
   pointerController = createPointerController({ bowlSystem });
 } else {
   intro = createIntroSequence({

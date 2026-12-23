@@ -1,10 +1,11 @@
 import "./style.css";
 import { createStage } from "./core/stage";
 
-function showFallback() {
-  const fallback = document.getElementById("basin-fallback");
-  if (fallback) {
-    fallback.hidden = false;
+function showMessage(id: string, error: unknown) {
+  console.error("clinamen could not start.", error);
+  const message = document.getElementById(id);
+  if (message) {
+    message.hidden = false;
   }
 }
 
@@ -12,11 +13,7 @@ function showFallback() {
 // browser throws here rather than in the dynamic import below.
 try {
   createStage();
-  void import("./app").catch((error) => {
-    console.error("clinamen could not start.", error);
-    showFallback();
-  });
+  void import("./app").catch((error) => showMessage("basin-not-loaded", error));
 } catch (error) {
-  console.error("clinamen could not start.", error);
-  showFallback();
+  showMessage("basin-no-webgl", error);
 }

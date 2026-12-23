@@ -11,7 +11,7 @@
       name="description"
       content="An interactive tribute to Céleste Boursier-Mougenot's clinamen — porcelain bowls drifting on water, sounding microtonal tones as they meet."
     />
-    <meta name="theme-color" content="#05090c" />
+    <meta name="theme-color" content="#000000" />
     <meta name="color-scheme" content="dark" />
     <!-- Marks are produced by tools/asset-generator (`bun run gen:assets`) and
          dropped into public/ as the filenames below. -->
@@ -41,7 +41,8 @@
     />
     <meta name="twitter:image" content="https://kevinpfab.com/clinamen/og-image.png" />
   </head>
-  <body>
+  <!-- The title is black before any script runs; the intro takes is-intro off. -->
+  <body class="is-intro">
     <h1 class="visually-hidden">clinamen</h1>
     <div
       id="app"
@@ -51,15 +52,30 @@
     <p class="basin-attribution">
       a tribute to "clinamen" by Céleste Boursier-Mougenot
     </p>
-    <!-- Revealed by main.ts if the scene fails to start (e.g. no WebGL). -->
-    <div id="basin-fallback" class="basin-fallback" hidden>
+    <!-- Revealed by main.ts when there is no WebGL. -->
+    <div id="basin-no-webgl" class="basin-fallback" role="alert" hidden>
       <p>This piece needs a browser with WebGL support enabled.</p>
+    </div>
+    <!-- Revealed by main.ts, or below when main.ts itself never arrives. -->
+    <div id="basin-not-loaded" class="basin-fallback" role="alert" hidden>
+      <p>The piece could not be loaded. Please reload the page.</p>
     </div>
     <noscript>
       <div class="basin-fallback basin-fallback--noscript">
         <p>“clinamen” is an interactive piece that runs on JavaScript. Enable it, or open this page in a modern browser.</p>
       </div>
     </noscript>
+    <script>
+      window.addEventListener(
+        "error",
+        (event) => {
+          if (event.target instanceof HTMLScriptElement) {
+            document.getElementById("basin-not-loaded").hidden = false;
+          }
+        },
+        true,
+      );
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
