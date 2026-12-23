@@ -2,6 +2,7 @@ import * as THREE from "three";
 // Reuse the piece's real bowl geometry so the generated marks match what the
 // visitor actually sees on the water.
 import { createInstancedBowlShellGeometry } from "../../src/bowls/geometry";
+import { bowlLatheSegments } from "../../src/config";
 
 // --- Porcelain look, mirrored from src/bowls/materials.ts --------------------
 // Kept as local constants (rather than importing the shared material) so the
@@ -45,7 +46,7 @@ scene.background = new THREE.Color(0x000000);
 addLighting(scene);
 
 const bowl = new THREE.Mesh(
-  createInstancedBowlShellGeometry(),
+  createInstancedBowlShellGeometry(bowlLatheSegments),
   createPorcelainMaterial(),
 );
 bowl.scale.setScalar(BOWL_RADIUS);

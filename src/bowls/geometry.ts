@@ -176,13 +176,13 @@ export function createHeroBowlRimGeometry(segments: number) {
   return new THREE.LatheGeometry(band, segments);
 }
 
-export function createInstancedBowlShellGeometry() {
+export function createInstancedBowlShellGeometry(segments: number) {
   const profile = createBowlShellProfile(1);
   // aBowlForm: x is 1 on the inner wall, y is depth inside the bowl from the
   // rim (0) to the base (near 1). Lathes store one whole profile per segment.
-  const geometry = new THREE.LatheGeometry(profile.full, bowlLatheSegments);
+  const geometry = new THREE.LatheGeometry(profile.full, segments);
   const firstInnerPoint = profile.outer.length + 2;
-  const form = new Float32Array((bowlLatheSegments + 1) * profile.full.length * 2);
+  const form = new Float32Array((segments + 1) * profile.full.length * 2);
   for (let i = 0; i < form.length / 2; i += 1) {
     const point = i % profile.full.length;
     if (point >= firstInnerPoint) {

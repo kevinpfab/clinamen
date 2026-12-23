@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mirrorLayer } from "../config";
+import { bowlLatheSegments, mirrorLayer } from "../config";
 import { camera, renderer, scene } from "../core/stage";
 import type { BowlBody } from "./types";
 import {
@@ -8,6 +8,10 @@ import {
   getBowlRimY,
 } from "./geometry";
 import { createBowlResonanceMaterial } from "./materials";
+
+// A reflected bowl is drawn at half size and broken up by ripples, so it can do
+// with half the triangles.
+const reflectedSegments = 24;
 
 const bowlMatrix = new THREE.Matrix4();
 const bowlScale = new THREE.Vector3();
@@ -31,6 +35,7 @@ export class BowlInstanceRenderer {
   readonly objects: THREE.Object3D[];
 
   private readonly shells: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
+  private readonly reflections: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
   private readonly rims: THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly pulseEnvelopes: THREE.InstancedBufferAttribute;
   private readonly shellImpactDirections: THREE.InstancedBufferAttribute;
@@ -41,7 +46,7 @@ export class BowlInstanceRenderer {
   // The room lights the porcelain, so it owns the material.
   constructor(bowls: BowlBody[], porcelain: THREE.MeshPhysicalMaterial) {
     const count = bowls.length;
-    const shellGeometry = createInstancedBowlShellGeometry();
+    const shellGeometry = createInstancedBowlShellGeometry(bowlLatheSegments);
     const toneRatios = new Float32Array(bowls.map((bowl) => bowl.toneRatio));
     shellGeometry.setAttribute("aBowlToneRatio", new THREE.InstancedBufferAttribute(toneRatios, 1));
     this.pulseEnvelopes = createInstancedFloatAttribute(shellGeometry, "aBowlPulseEnvelope", 1, count);
@@ -53,7 +58,17 @@ export class BowlInstanceRenderer {
     // Draw porcelain before the other opaque layers so the early depth test
     // rejects the water and floor pixels hidden beneath it.
     this.shells.renderOrder = -1;
-    this.shells.layers.enable(mirrorLayer);
+
+    // The same bowls, in the same places, for the mirror image alone.
+    const reflectedGeometry = createInstancedBowlShellGeometry(reflectedSegments);
+    for (const name of ["aBowlToneRatio", "aBowlPulseEnvelope", "aBowlImpactDirection"]) {
+      reflectedGeometry.setAttribute(name, shellGeometry.getAttribute(name));
+    }
+    this.reflections = new THREE.InstancedMesh(reflectedGeometry, porcelain, count);
+    this.reflections.name = "Instanced porcelain reflections";
+    this.reflections.instanceMatrix = this.shells.instanceMatrix;
+    this.reflections.frustumCulled = false;
+    this.reflections.layers.set(mirrorLayer);
 
     const rimGeometry = createInstancedBowlRimGeometry();
     this.rimPulses = createInstancedFloatAttribute(rimGeometry, "aRimPulse", 4, count);
@@ -64,7 +79,7 @@ export class BowlInstanceRenderer {
     this.rims.frustumCulled = false;
     this.rims.renderOrder = 7;
 
-    this.objects = [this.shells, this.rims];
+    this.objects = [this.shells, this.reflections, this.rims];
   }
 
   update(bowls: BowlBody[]) {
@@ -136,6 +151,8 @@ export class BowlInstanceRenderer {
   dispose() {
     this.shells.dispose();
     this.shells.geometry.dispose();
+    this.reflections.dispose();
+    this.reflections.geometry.dispose();
     this.rims.dispose();
     this.rims.geometry.dispose();
     this.rims.material.dispose();
