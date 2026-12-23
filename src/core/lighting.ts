@@ -9,7 +9,8 @@ export type LightingSystem = {
   dispose: () => void;
 };
 
-// Key, fill, rim, and hemisphere lighting for the scene.
+// Key and hemisphere lighting for the scene. Every directional light is
+// evaluated per lit pixel even at zero intensity, so none are kept as spares.
 export function createLighting(targetScene = scene): LightingSystem {
   const ambientLight = new THREE.HemisphereLight(0xf7ffff, 0x006f90, 1.25);
   targetScene.add(ambientLight);
@@ -33,19 +34,11 @@ export function createLighting(targetScene = scene): LightingSystem {
   targetScene.add(keyLight);
   targetScene.add(keyLight.target);
 
-  const fillLight = new THREE.DirectionalLight(0x7feeff, 0);
-  fillLight.position.set(6, 5.5, 7);
-  targetScene.add(fillLight);
-
-  const rimLight = new THREE.DirectionalLight(0xffffff, 0);
-  rimLight.position.set(3, 4.2, -7);
-  targetScene.add(rimLight);
-
   return {
     hemisphere: ambientLight,
     key: keyLight,
     dispose() {
-      targetScene.remove(ambientLight, keyLight, keyLight.target, fillLight, rimLight);
+      targetScene.remove(ambientLight, keyLight, keyLight.target);
     },
   };
 }

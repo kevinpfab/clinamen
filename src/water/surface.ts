@@ -33,38 +33,21 @@ export const waterMaterial = new THREE.ShaderMaterial({
     varying vec2 vUv;
     varying vec3 vWorldPosition;
 
-    const float BASIN_TAU = 6.28318530718;
+    // Four independent noise fields per lookup; anything that needs several
+    // uncorrelated values at one scale reads them from a single fetch.
+    vec4 valueNoise4(vec2 p) {
+      return texture2D(uNoiseMap, p * ${(1 / noisePeriod).toFixed(6)});
+    }
 
     float valueNoise(vec2 p) {
-      return texture2D(uNoiseMap, p * ${(1 / noisePeriod).toFixed(6)}).r;
+      return valueNoise4(p).r;
     }
 
-    float waveLayer(vec2 p, vec2 direction, float speed, float scale, float ratio, float weight) {
-      vec2 tangent = vec2(-direction.y, direction.x);
-      // Slow spatial phase drift decouples the sin/cos pair so the layer
-      // stops reading as an egg-crate lattice.
-      float drift = valueNoise(p * 0.052 + direction * 3.7) - 0.5;
-      float a = sin((dot(p, direction) * scale + uTime * speed + drift * 0.22) * BASIN_TAU);
-      float b = cos((dot(p, tangent) * scale * ratio - uTime * speed * 0.62 - drift * 0.30) * BASIN_TAU);
-      return (a + b) * 0.5 * weight;
-    }
-
+    // A broad, barely perceptible tonal drift. This was eleven noise lookups
+    // of layered waves whose total effect on the final color was under one
+    // 8-bit level; one lookup carries the same amount.
     float baseSurface(vec2 p) {
-      vec2 broadWarp = vec2(
-        valueNoise(p * 0.145 + vec2(uTime * 0.012, 4.7)),
-        valueNoise(p * 0.160 + vec2(-3.1, uTime * 0.010))
-      ) - 0.5;
-      vec2 fineWarp = vec2(
-        valueNoise(p * 0.420 + vec2(8.2, -uTime * 0.022)),
-        valueNoise(p * 0.390 + vec2(uTime * 0.018, -6.4))
-      ) - 0.5;
-      vec2 q = p + broadWarp * 0.86 + fineWarp * 0.14;
-      float surface = 0.0;
-      surface += waveLayer(q, normalize(vec2(1.0, 0.34)), 0.021, 0.058, 0.67, 0.34);
-      surface += waveLayer(q + vec2(2.4, -1.8), normalize(vec2(-0.42, 1.0)), 0.034, 0.108, 0.79, 0.22);
-      surface += waveLayer(q + vec2(-0.7, 2.1), normalize(vec2(0.80, -0.60)), 0.048, 0.174, 0.58, 0.11);
-      surface += (valueNoise(q * 0.58 + vec2(uTime * 0.014, -uTime * 0.018)) - 0.5) * 0.040;
-      return surface;
+      return (valueNoise(p * 0.110 + vec2(uTime * 0.010, -uTime * 0.008)) - 0.5) * 0.70;
     }
 
     vec2 simulationUv(vec2 p) {
@@ -107,25 +90,17 @@ export const waterMaterial = new THREE.ShaderMaterial({
       // Slow spatial fades keep each glint family patchy instead of letting
       // its parallel bands stripe the whole pool; means stay near 1.0 so the
       // total shimmer energy is unchanged.
-      float fade1 = 0.55 + valueNoise(p * 0.30 + vec2(uTime * 0.017, -2.6)) * 0.90;
-      float fade2 = 0.55 + valueNoise(p * 0.26 + vec2(-4.1, uTime * 0.014)) * 0.90;
-      float fade3 = 0.55 + valueNoise(p * 0.34 + vec2(2.2, 5.0 - uTime * 0.019)) * 0.90;
-      slope += d1 * cos(q1 + cell * 1.90) * 0.050 * fade1;
-      slope += d2 * cos(q2 + cell * 1.45) * 0.033 * fade2;
-      slope += d3 * cos(q3 - cell * 2.10) * 0.020 * fade3;
-      slope += vec2(
-        valueNoise(p * 6.4 + vec2(uTime * 0.54, 2.7)),
-        valueNoise(p * 6.1 + vec2(-3.2, -uTime * 0.48))
-      ) * 0.018 - vec2(0.009);
+      vec3 fade = 0.55 + valueNoise4(p * 0.30 + vec2(uTime * 0.017, -uTime * 0.014)).rgb * 0.90;
+      slope += d1 * cos(q1 + cell * 1.90) * 0.050 * fade.x;
+      slope += d2 * cos(q2 + cell * 1.45) * 0.033 * fade.y;
+      slope += d3 * cos(q3 - cell * 2.10) * 0.020 * fade.z;
+      slope += valueNoise4(p * 6.25 + vec2(uTime * 0.54, -uTime * 0.48)).rg * 0.018 - vec2(0.009);
       return slope;
     }
 
     vec2 waterWarp(vec2 p, vec2 slope, float waveHeight, float waveSlope, float waveEnergy) {
       float breakup = clamp(abs(waveHeight) * 1.45 + waveSlope * 0.11 + waveEnergy * 0.26, 0.0, 1.0);
-      vec2 drift = vec2(
-        valueNoise(p * 2.95 + vec2(uTime * 0.22, waveHeight * 5.4)),
-        valueNoise(p * 2.70 + vec2(-uTime * 0.18, waveHeight * 4.6))
-      ) - 0.5;
+      vec2 drift = valueNoise4(p * 2.82 + vec2(uTime * 0.20, waveHeight * 5.0)).rg - 0.5;
       vec2 fine = vec2(
         sin(dot(p, vec2(0.83, 0.56)) * 7.8 + uTime * 0.86 + waveHeight * 20.0),
         cos(dot(p, vec2(-0.61, 0.79)) * 6.9 - uTime * 0.72 - waveHeight * 18.0)
@@ -144,10 +119,7 @@ export const waterMaterial = new THREE.ShaderMaterial({
 
     float subtleCaustics(vec2 p, float waveEnergy, float slopeAmount) {
       vec2 q = p * 0.82;
-      q += vec2(
-        valueNoise(p * 0.22 + vec2(uTime * 0.018, 2.0)),
-        valueNoise(p * 0.20 + vec2(-4.0, -uTime * 0.015))
-      ) * (0.64 + clamp(waveEnergy, 0.0, 1.0) * 0.22);
+      q += valueNoise4(p * 0.21 + vec2(uTime * 0.018, -uTime * 0.015)).rg * (0.64 + clamp(waveEnergy, 0.0, 1.0) * 0.22);
       float a = sin(q.x * 3.10 + sin(q.y * 2.00) * 0.44 + uTime * 0.08);
       float b = sin(dot(q, vec2(0.72, 0.86)) * 3.70 - uTime * 0.10);
       float c = sin(dot(q, vec2(-0.55, 0.96)) * 4.20 + uTime * 0.07);

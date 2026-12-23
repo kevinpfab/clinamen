@@ -78,6 +78,9 @@ export class BowlInstanceRenderer {
     this.shells.castShadow = false;
     this.shells.receiveShadow = true;
     this.shells.frustumCulled = false;
+    // Draw porcelain before the other opaque layers so the early depth test
+    // rejects the basin-floor pixels hidden beneath it.
+    this.shells.renderOrder = -1;
 
     this.reflections = new THREE.InstancedMesh(
       createInstancedBowlReflectionGeometry(),

@@ -33,8 +33,12 @@ export const basinFloorMaterial = new THREE.ShaderMaterial({
     varying vec2 vUv;
     varying vec3 vWorldPosition;
 
+    vec4 valueNoise4(vec2 p) {
+      return texture2D(uNoiseMap, p * ${(1 / noisePeriod).toFixed(6)});
+    }
+
     float valueNoise(vec2 p) {
-      return texture2D(uNoiseMap, p * ${(1 / noisePeriod).toFixed(6)}).r;
+      return valueNoise4(p).r;
     }
 
     float basinDepthField(vec2 p) {
@@ -72,10 +76,7 @@ export const basinFloorMaterial = new THREE.ShaderMaterial({
       waveSlope = waveState.y;
       waveEnergy = waveState.z;
       float breakup = clamp(abs(waveHeight) * 1.45 + waveSlope * 0.12 + waveEnergy * 0.30, 0.0, 1.0);
-      vec2 drift = vec2(
-        valueNoise(p * 2.95 + vec2(uTime * 0.22, waveHeight * 5.4)),
-        valueNoise(p * 2.70 + vec2(-uTime * 0.18, waveHeight * 4.6))
-      ) - 0.5;
+      vec2 drift = valueNoise4(p * 2.82 + vec2(uTime * 0.20, waveHeight * 5.0)).rg - 0.5;
       vec2 fine = vec2(
         sin(p.y * 7.8 + uTime * 0.86 + waveHeight * 20.0),
         cos(p.x * 6.9 - uTime * 0.72 - waveHeight * 18.0)
@@ -93,10 +94,7 @@ export const basinFloorMaterial = new THREE.ShaderMaterial({
 
     float floorCaustics(vec2 p, float waveEnergy, float waveSlope) {
       vec2 q = p * 0.82;
-      q += vec2(
-        valueNoise(p * 0.22 + vec2(uTime * 0.018, 2.0)),
-        valueNoise(p * 0.20 + vec2(-4.0, -uTime * 0.015))
-      ) * (0.64 + clamp(waveEnergy, 0.0, 1.0) * 0.24);
+      q += valueNoise4(p * 0.21 + vec2(uTime * 0.018, -uTime * 0.015)).rg * (0.64 + clamp(waveEnergy, 0.0, 1.0) * 0.24);
       float a = sin(q.x * 3.10 + sin(q.y * 2.00) * 0.44 + uTime * 0.08);
       float b = sin(dot(q, vec2(0.72, 0.86)) * 3.70 - uTime * 0.10);
       float c = sin(dot(q, vec2(-0.55, 0.96)) * 4.20 + uTime * 0.07);

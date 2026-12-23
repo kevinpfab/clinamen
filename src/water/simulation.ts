@@ -149,10 +149,19 @@ export const waterSimulationMaterial = new THREE.ShaderMaterial({
         vec4 impulse = uImpulseData[i];
         float radius = max(impulse.z, 0.001);
         vec2 scaledOffset = (p - impulse.xy) / radius;
-        float distance = length(scaledOffset);
-        float core = exp(-distance * distance * 2.35);
-        float shoulder = exp(-pow((distance - 0.76) / 0.42, 2.0));
-        float outerTrough = exp(-pow((distance - 1.34) / 0.48, 2.0));
+        float distanceSquared = dot(scaledOffset, scaledOffset);
+        // Every term has decayed below 1e-5 by three radii. Jets pulse some
+        // forty impulses into a single step, so skipping the far ones keeps
+        // that step from costing more than its neighbors.
+        if (distanceSquared > 9.0) {
+          continue;
+        }
+        float distance = sqrt(distanceSquared);
+        float shoulderScaled = (distance - 0.76) / 0.42;
+        float troughScaled = (distance - 1.34) / 0.48;
+        float core = exp(-distanceSquared * 2.35);
+        float shoulder = exp(-(shoulderScaled * shoulderScaled));
+        float outerTrough = exp(-(troughScaled * troughScaled));
         float displacement = core * 0.78 - outerTrough * 0.34;
         float pressure = core * 1.10 + shoulder * 0.46 - outerTrough * 0.22;
         height += displacement * impulse.w * 0.30;

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { maxFlowJets, maxRipples, waterInteractionFieldSize } from "../config";
 import { renderer } from "../core/stage";
 import { waterUniforms } from "./uniforms";
+import { noisePeriod } from "./noise-texture";
 
 const interactionFieldOptions = {
   type: THREE.HalfFloatType,
@@ -23,6 +24,7 @@ waterUniforms.uInteractionFieldMap.value = interactionFieldTarget.texture;
 
 const interactionFieldUniforms: Record<string, THREE.IUniform> = {
   uTime: waterUniforms.uTime,
+  uNoiseMap: waterUniforms.uNoiseMap,
   uSimWorld: waterUniforms.uSimWorld,
   uPoolData: waterUniforms.uPoolData,
   uWaveSpeed: waterUniforms.uWaveSpeed,
@@ -48,6 +50,7 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
     precision highp float;
 
     uniform float uTime;
+    uniform sampler2D uNoiseMap;
     uniform vec4 uSimWorld;
     uniform vec4 uPoolData;
     uniform float uWaveSpeed;
@@ -62,19 +65,8 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
 
     const float BASIN_TAU = 6.28318530718;
 
-    float hash21(vec2 p) {
-      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-    }
-
     float valueNoise(vec2 p) {
-      vec2 i = floor(p);
-      vec2 f = fract(p);
-      vec2 u = f * f * (3.0 - 2.0 * f);
-      float a = hash21(i);
-      float b = hash21(i + vec2(1.0, 0.0));
-      float c = hash21(i + vec2(0.0, 1.0));
-      float d = hash21(i + vec2(1.0, 1.0));
-      return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+      return texture2D(uNoiseMap, p * ${(1 / noisePeriod).toFixed(6)}).r;
     }
 
     float gaussianBand(float value, float center, float width) {
@@ -120,6 +112,10 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
           float radiusHint = 0.24 + strength * 0.42 + motion * 0.22;
           float travel = age * (0.92 + strength * 0.26 + motion * 0.34);
           float packetWidth = radiusHint * (0.82 + motion * 0.24) + progress * 0.36;
+          float wakeReach = (travel + packetWidth * 3.0) * 1.2 + radiusHint * 6.0;
+          if (dot(offset, offset) > wakeReach * wakeReach) {
+            continue;
+          }
           float packetScaled = (activeBehind - travel) / max(packetWidth, 0.001);
           float wavePacket = exp(-(packetScaled * packetScaled));
           float fade = pow(1.0 - progress, 1.70) * ageGate;
@@ -179,6 +175,18 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
         }
 
         float d = length(offset);
+        float travel = age * uWaveSpeed;
+        float packetWidth = 0.130 + progress * 0.220 + strength * 0.036;
+        // A ring is a thin moving band: skip everything outside it, and the
+        // still water inside it once the initial compression has passed.
+        float outerReach = max(
+          travel + packetWidth * 2.6 + 0.10,
+          progress < 0.26 ? 1.25 : 0.0
+        );
+        float innerReach = progress < 0.26 ? 0.0 : travel - packetWidth * 5.8 - 0.10;
+        if (d > outerReach || d < innerReach) {
+          continue;
+        }
         float angle = atan(offset.y, offset.x);
         vec2 radialDirection = d > 0.001 ? offset / d : direction;
         float alongImpact = dot(offset, direction);
@@ -187,7 +195,6 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
         organic += sin(angle * 7.0 - age * 1.10 + center.y) * 0.020;
         organic += (valueNoise(offset * 0.74 + center * 0.13 + vec2(age * 0.08, -age * 0.05)) - 0.5) * 0.038;
 
-        float travel = age * uWaveSpeed;
         float early = 1.0 - smoothstep(0.0, 0.26, progress);
         float forward = dot(radialDirection, direction);
         float directionalSpread = mix(
@@ -204,7 +211,6 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
         compression *= early * early * smoothstep(0.0, 0.035, age) * strength;
 
         float signedDistance = d - travel + organic;
-        float packetWidth = 0.130 + progress * 0.220 + strength * 0.036;
         float packetScaled = signedDistance / packetWidth;
         float packet = exp(-(packetScaled * packetScaled));
         float crestScaled = signedDistance / (packetWidth * 0.42);
@@ -252,8 +258,11 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
       return vec4(waveHeight, waveSlope, waveEnergy, contactAccent);
     }
 
-    float flowChannelField(vec2 p) {
-      float energy = 0.0;
+    // The jets' current (channel) and surface wake, gathered in one loop. Each
+    // jet is a narrow plume along the wall, so most of the pool skips it.
+    void flowJetField(vec2 p, out float channel, out vec3 wake) {
+      channel = 0.0;
+      wake = vec3(0.0);
 
       for (int i = 0; i < ${maxFlowJets}; i++) {
         if (i >= uFlowJetCount) {
@@ -262,61 +271,39 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
 
         vec4 jet = uFlowJetData[i];
         vec4 params = uFlowJetParams[i];
-        vec2 source = jet.xy;
         vec2 direction = length(jet.zw) > 0.001 ? normalize(jet.zw) : vec2(1.0, 0.0);
         vec2 tangent = vec2(-direction.y, direction.x);
         float radius = max(params.x, 0.001);
-        float strength = params.y;
-        float phase = params.w;
-        vec2 offset = p - source;
+        vec2 offset = p - jet.xy;
         float along = dot(offset, direction);
         float across = dot(offset, tangent);
+        if (along < -radius * 4.0 || abs(across) > radius * 7.5) {
+          continue;
+        }
+
+        float strength = params.y;
+        float phase = params.w;
         float d = length(offset);
-        float nozzleScaled = d / (radius * 1.36);
-        float nozzle = exp(-(nozzleScaled * nozzleScaled));
-        float downstream = smoothstep(-radius * 0.35, radius * 0.80, along);
+        float activeAlong = max(along, 0.0);
+
+        float jetNozzleScaled = d / (radius * 1.36);
+        float jetNozzle = exp(-(jetNozzleScaled * jetNozzleScaled));
         float plumeAcross = across / (radius * 2.75);
-        float plume = downstream
+        float plume = smoothstep(-radius * 0.35, radius * 0.80, along)
           * exp(-(plumeAcross * plumeAcross))
-          * exp(-max(along, 0.0) / (radius * 8.8));
+          * exp(-activeAlong / (radius * 8.8));
         float advected = along / radius * 0.42 - uTime * 0.62 + phase;
         float axialNoise = valueNoise(vec2(advected, across / radius * 1.75 + phase));
         float lane = sin((across / radius * 0.52 + axialNoise * 0.34 + phase * 0.17) * BASIN_TAU) * 0.5 + 0.5;
-        float centerScaled = across / (radius * 0.74);
+        float threadScaled = across / (radius * 0.74);
         float sideScaled = (abs(across) - radius * 1.36) / (radius * 0.56);
-        float centerThread = exp(-(centerScaled * centerScaled));
+        float centerThread = exp(-(threadScaled * threadScaled));
         float sideThread = exp(-(sideScaled * sideScaled));
         float downstreamTexture = 0.48 + centerThread * 0.22 + sideThread * 0.16 + lane * 0.12 + axialNoise * 0.10;
         float pulse = sin((advected * 0.34 + phase) * BASIN_TAU) * 0.5 + 0.5;
-        energy += (nozzle * 0.56 + plume * (downstreamTexture + pulse * 0.035)) * strength * 19.0;
-      }
+        channel += (jetNozzle * 0.56 + plume * (downstreamTexture + pulse * 0.035)) * strength * 19.0;
 
-      return clamp(energy, 0.0, 1.35);
-    }
-
-    vec3 flowRippleField(vec2 p) {
-      float waveHeight = 0.0;
-      float waveSlope = 0.0;
-      float waveEnergy = 0.0;
-
-      for (int i = 0; i < ${maxFlowJets}; i++) {
-        if (i >= uFlowJetCount) {
-          break;
-        }
-
-        vec4 jet = uFlowJetData[i];
-        vec4 params = uFlowJetParams[i];
-        vec2 source = jet.xy;
-        vec2 direction = length(jet.zw) > 0.001 ? normalize(jet.zw) : vec2(1.0, 0.0);
-        vec2 tangent = vec2(-direction.y, direction.x);
-        float radius = max(params.x, 0.001);
-        float strength = params.y;
-        float phase = params.w;
-        vec2 offset = p - source;
-        float along = dot(offset, direction);
-        float across = dot(offset, tangent);
         float downstream = smoothstep(-radius * 0.16, radius * 0.60, along);
-        float activeAlong = max(along, 0.0);
         float lateralSpread = radius * (0.86 + activeAlong * 0.085);
         float centerScaled = across / max(lateralSpread, 0.001);
         float centerEnvelope = downstream
@@ -327,7 +314,7 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
         float shoulderEnvelope = downstream
           * exp(-(shoulderScaled * shoulderScaled))
           * exp(-activeAlong / (radius * 6.2));
-        float nozzleScaled = length(offset) / (radius * 1.18);
+        float nozzleScaled = d / (radius * 1.18);
         float nozzle = exp(-(nozzleScaled * nozzleScaled));
         float nozzlePulse = sin(uTime * 2.35 + phase * 1.37) * 0.5 + 0.5;
         float centerPhase = activeAlong / radius * 3.10 - uTime * 1.86 + phase * 1.71;
@@ -338,27 +325,27 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
         float shoulderWave = sin(shoulderPhase) * shoulderEnvelope;
         float turbulentThread = crossRipple * centerEnvelope * (0.20 + nozzlePulse * 0.12);
 
-        waveHeight += (
+        wake.x += (
           centerWave * 0.052
           + shoulderWave * 0.026
           + turbulentThread * 0.017
           + nozzle * (0.021 + nozzlePulse * 0.016)
         ) * force;
-        waveSlope += (
+        wake.y += (
           abs(centerWave) * 0.44
           + abs(shoulderWave) * 0.34
           + centerEnvelope * 0.120
           + shoulderEnvelope * 0.150
           + nozzle * 0.34
         ) * force;
-        waveEnergy += (
+        wake.z += (
           centerEnvelope * 0.32
           + shoulderEnvelope * 0.26
           + nozzle * (0.48 + nozzlePulse * 0.18)
         ) * force;
       }
 
-      return vec3(waveHeight, waveSlope, waveEnergy);
+      channel = clamp(channel, 0.0, 1.35);
     }
 
     void main() {
@@ -370,8 +357,9 @@ export const interactionFieldMaterial = new THREE.ShaderMaterial({
       }
 
       vec4 ripple = rippleField(p);
-      float flowChannel = flowChannelField(p);
-      vec3 flowWake = flowRippleField(p);
+      float flowChannel = 0.0;
+      vec3 flowWake = vec3(0.0);
+      flowJetField(p, flowChannel, flowWake);
 
       gl_FragColor = vec4(
         ripple.x * 0.66 + flowWake.x * 0.84 + flowChannel * 0.0035,

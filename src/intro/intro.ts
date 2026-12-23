@@ -64,6 +64,7 @@ const idleHintDelayMs = 8000;
 // After a partial ring the hint returns sooner to explain what remains.
 const midRitualHintDelayMs = 4000;
 const strikeShudderDuration = 1.15;
+const warmupDelayMs = 1200;
 
 // The piece begins after three chimes — a deliberate ritual, and each ring
 // swells a little louder than the last.
@@ -330,6 +331,17 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
   scene.background = workingBackground;
   renderer.toneMappingExposure = titleExposure;
   waterUniforms.uSceneDim.value = Math.pow(titleExposure, sceneDimExponent);
+
+  // Lit programs are specialized by light count, so removing the two spotlights
+  // at hand-off would compile new ones just as the first bowls surface. Build
+  // those variants early, while the title screen is still.
+  const warmupTimer = window.setTimeout(() => {
+    spotlight.visible = false;
+    fillLight.visible = false;
+    renderer.compile(scene, camera);
+    spotlight.visible = true;
+    fillLight.visible = true;
+  }, warmupDelayMs);
 
   document.body.classList.add("is-intro");
   const overlay = createOverlay();
@@ -623,6 +635,7 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
       }
       finished = true;
       window.clearTimeout(idleTimer);
+      window.clearTimeout(warmupTimer);
       removeListeners();
       overlay.remove();
       document.body.classList.remove("is-intro");

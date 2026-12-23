@@ -4,7 +4,8 @@ import { renderer } from "../core/stage";
 import { waterUniforms } from "./uniforms";
 
 // Composite wave-state prepass. The simulation, interaction, and bowl fields
-// are combined once per frame at field resolution into:
+// are combined once per frame at field resolution (state and detail in a
+// single pass with two attachments, since both read the same three textures):
 //   waveState   = (waveHeight, waveSlope, waveEnergy, contactAccent)
 //   waveDetail  = (normalHeight, meniscusSource, bowlFootprint, simEnergy)
 //   waveDerived = (slopeX, slopeY, causticFocus, foam)
@@ -25,23 +26,19 @@ const waveFieldOptions = {
 export const waveStateTarget = new THREE.WebGLRenderTarget(
   waterSimulationSize,
   waterSimulationSize,
-  waveFieldOptions,
+  { ...waveFieldOptions, count: 2 },
 );
-waveStateTarget.texture.name = "Basin composite wave state";
-export const waveDetailTarget = new THREE.WebGLRenderTarget(
-  waterSimulationSize,
-  waterSimulationSize,
-  waveFieldOptions,
-);
-waveDetailTarget.texture.name = "Basin composite wave detail";
+const [waveStateTexture, waveDetailTexture] = waveStateTarget.textures;
+waveStateTexture.name = "Basin composite wave state";
+waveDetailTexture.name = "Basin composite wave detail";
 export const waveDerivedTarget = new THREE.WebGLRenderTarget(
   waterSimulationSize,
   waterSimulationSize,
   waveFieldOptions,
 );
 waveDerivedTarget.texture.name = "Basin derived wave slope";
-waterUniforms.uWaveStateMap.value = waveStateTarget.texture;
-waterUniforms.uWaveDetailMap.value = waveDetailTarget.texture;
+waterUniforms.uWaveStateMap.value = waveStateTexture;
+waterUniforms.uWaveDetailMap.value = waveDetailTexture;
 waterUniforms.uWaveDerivedMap.value = waveDerivedTarget.texture;
 
 const combineVertexShader = `
@@ -81,10 +78,14 @@ const combineUniforms: Record<string, THREE.IUniform> = {
 };
 
 export const waveStateMaterial = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
   uniforms: combineUniforms,
   vertexShader: combineVertexShader,
   fragmentShader: `
     ${combineHeader}
+
+    layout(location = 0) out vec4 outWaveState;
+    layout(location = 1) out vec4 outWaveDetail;
 
     void main() {
       vec2 p = uSimWorld.xy + vUv * uSimWorld.zw;
@@ -103,29 +104,13 @@ export const waveStateMaterial = new THREE.ShaderMaterial({
         + abs(simulated) * 0.90
         + interaction.z
         + bowl.y * 0.72;
-      gl_FragColor = vec4(waveHeight, waveSlope, waveEnergy, interaction.w);
-    }
-  `,
-});
-
-export const waveDetailMaterial = new THREE.ShaderMaterial({
-  uniforms: combineUniforms,
-  vertexShader: combineVertexShader,
-  fragmentShader: `
-    ${combineHeader}
-
-    void main() {
-      vec2 p = uSimWorld.xy + vUv * uSimWorld.zw;
-      float mask = basinMask(p);
-      vec3 sim = texture2D(uHeightMap, vUv).rgb * mask;
-      vec4 interaction = texture2D(uInteractionFieldMap, vUv);
-      vec4 bowl = texture2D(uBowlFieldMap, vUv);
       float normalHeight = sim.r * 0.360
         + sim.b * 0.007
         + interaction.x * 0.150
         + interaction.z * 0.004
         + bowl.x * 0.056;
-      gl_FragColor = vec4(normalHeight, bowl.z, bowl.a, sim.b);
+      outWaveState = vec4(waveHeight, waveSlope, waveEnergy, interaction.w);
+      outWaveDetail = vec4(normalHeight, bowl.z, bowl.a, sim.b);
     }
   `,
 });
@@ -191,17 +176,14 @@ function renderWavePass(material: THREE.ShaderMaterial, target: THREE.WebGLRende
 
 export function updateWaveState() {
   renderWavePass(waveStateMaterial, waveStateTarget);
-  renderWavePass(waveDetailMaterial, waveDetailTarget);
   renderWavePass(waveDerivedMaterial, waveDerivedTarget);
   renderer.setRenderTarget(null);
 }
 
 export function disposeWaveState() {
   waveStateMaterial.dispose();
-  waveDetailMaterial.dispose();
   waveDerivedMaterial.dispose();
   waveStateQuad.geometry.dispose();
   waveStateTarget.dispose();
-  waveDetailTarget.dispose();
   waveDerivedTarget.dispose();
 }

@@ -98,6 +98,20 @@ export function resolveBowlContacts(
       for (let j = i + 1; j < bodies.length; j += 1) {
         const a = bodies[i];
         const b = bodies[j];
+
+        // Almost every pair is far apart. Reject those on squared distance
+        // before measureContact allocates; a pair past the release distance
+        // only needs its stale contact record forgotten.
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const reach = getContactDistance(a, b, settings) + Math.max(0, settings.releaseDistance);
+        if (dx * dx + dz * dz > reach * reach) {
+          if (emitEvents && contactStates.size > 0) {
+            contactStates.delete(getBowlPairKey(a.id, b.id));
+          }
+          continue;
+        }
+
         const contact = measureContact(a, b, settings);
 
         if (emitEvents) {
