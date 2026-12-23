@@ -27,6 +27,15 @@ function setUpSun({ key }: LightingSystem) {
 }
 
 // The physically lit hall around the pool, and the porcelain that stands in it.
+//
+// Everything is opaque except the rims' glow, and each layer hides pixels from
+// the costlier ones after it. By renderOrder:
+//   -1    bowls (bowls/instances.ts)
+//   -0.5  lids, which keep the water out of the bowls (lids.ts)
+//    0    floor and coping (deck.ts)
+//    2    water (water.ts)
+//    3    walls, windows, and ceiling (backdrop.ts)
+//    7    glow of struck rims (bowls/instances.ts, intro/hero-rim.ts)
 export function createRoom(lighting: LightingSystem) {
   const ripples = createRippleTexture();
   const cells = createBowlCellMap();
