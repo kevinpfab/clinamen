@@ -6,9 +6,11 @@ import { logLerp } from "./easing";
 
 // Exposure reaches the lit materials (porcelain); uSceneDim reaches the unlit
 // custom shaders (the hall, water, floor). The power curve roughly matches
-// ACES crush so both fade in step.
+// ACES crush so both fade in step. It starts from exactly zero, because even a
+// trace of light would show the bright windows behind the title.
 const titleExposure = 0.055;
 const sceneDimExponent = 1.25;
+const titleDim = titleExposure ** sceneDimExponent;
 
 // Hero spotlights: the museum-vitrine light plus a soft front fill so the
 // bowl's outer wall reads, and the only lights during the title (the sun is
@@ -22,7 +24,7 @@ const warmupDelayMs = 1200;
 
 function setExposure(exposure: number) {
   renderer.toneMappingExposure = exposure;
-  waterUniforms.uSceneDim.value = Math.pow(exposure, sceneDimExponent);
+  waterUniforms.uSceneDim.value = (exposure ** sceneDimExponent - titleDim) / (1 - titleDim);
 }
 
 // The dark of the title, with light only on the bowl at the pool's center.
