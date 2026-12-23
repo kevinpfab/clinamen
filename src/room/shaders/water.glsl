@@ -123,7 +123,7 @@ vec3 waterRadiance(vec3 p) {
   vec3 toSurface = p - cameraPosition;
   float range = length(toSurface);
   vec3 view = toSurface / range;
-  float facing = max(-dot(view, normal), 0.02);
+  float facing = clamp(-dot(view, normal), 0.02, 1.0);
   float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
 
   vec4 screen = uReflectionMatrix * vec4(p.x + tilt.x * 0.55, 0.0, p.z + tilt.y * 0.55, 1.0);
