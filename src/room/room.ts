@@ -46,7 +46,7 @@ export function createRoom(lighting: LightingSystem) {
     uSeenHigh: { value: seenHall.high },
   };
 
-  const environment = captureEnvironment(uniforms);
+  let environment = captureEnvironment(uniforms);
   const porcelain = createRoomPorcelain(environment.texture, uniforms);
   const backdrop = createBackdrop(uniforms);
   const water = createWater(uniforms, mirror);
@@ -57,6 +57,15 @@ export function createRoom(lighting: LightingSystem) {
   setUpSun(lighting);
 
   const drawingSize = new THREE.Vector2();
+
+  // A lost WebGL context takes every GPU texture with it. three.js uploads the
+  // baked ones again and the rest are drawn every frame; only the environment
+  // is drawn once.
+  function restoreEnvironment() {
+    environment = captureEnvironment(uniforms);
+    porcelain.envMap = environment.texture;
+  }
+  renderer.domElement.addEventListener("webglcontextrestored", restoreEnvironment);
 
   return {
     porcelain,
@@ -80,6 +89,7 @@ export function createRoom(lighting: LightingSystem) {
     },
 
     dispose() {
+      renderer.domElement.removeEventListener("webglcontextrestored", restoreEnvironment);
       scene.remove(...meshes);
       for (const part of [
         ripples,
