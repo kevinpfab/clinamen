@@ -6,6 +6,7 @@ import {
   fieldVertexShader,
   renderFieldPass,
 } from "./field-pass";
+import { interactionFieldShader, interactionFieldUniforms } from "./interaction-field";
 import { waterUniforms } from "./uniforms";
 
 // The last two steps from water to light, at field resolution:
@@ -18,9 +19,9 @@ waterUniforms.uWaveDerivedMap.value = derivedTarget.texture;
 
 const surfaceMaterial = new THREE.ShaderMaterial({
   uniforms: {
+    ...interactionFieldUniforms,
     uHeightMap: waterUniforms.uHeightMap,
     uBowlFieldMap: waterUniforms.uBowlFieldMap,
-    uInteractionFieldMap: waterUniforms.uInteractionFieldMap,
     uSimWorld: waterUniforms.uSimWorld,
     uPoolData: waterUniforms.uPoolData,
   },
@@ -30,17 +31,23 @@ const surfaceMaterial = new THREE.ShaderMaterial({
 
     uniform sampler2D uHeightMap;
     uniform sampler2D uBowlFieldMap;
-    uniform sampler2D uInteractionFieldMap;
     uniform vec4 uSimWorld;
 
     varying vec2 vUv;
 
     ${basinMaskShader}
+    ${interactionFieldShader}
 
     void main() {
-      float mask = basinMask(uSimWorld.xy + vUv * uSimWorld.zw);
+      vec2 p = uSimWorld.xy + vUv * uSimWorld.zw;
+      float mask = basinMask(p);
+      if (mask <= 0.001) {
+        gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+      }
+
       vec4 sim = texture2D(uHeightMap, vUv) * mask;
-      vec2 interaction = texture2D(uInteractionFieldMap, vUv).rg;
+      vec2 interaction = interactionField(p) * mask;
       vec2 bowl = texture2D(uBowlFieldMap, vUv).rg;
       float height = sim.r * 0.360
         + sim.b * 0.007

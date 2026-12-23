@@ -15,7 +15,6 @@ export type WaterUniforms = {
   uSceneDim: { value: number };
   uHeightMap: { value: THREE.Texture | null };
   uBowlFieldMap: { value: THREE.Texture | null };
-  uInteractionFieldMap: { value: THREE.Texture | null };
   uWaveDerivedMap: { value: THREE.Texture | null };
   uNoiseMap: { value: THREE.Texture | null };
   uSimWorld: { value: THREE.Vector4 };
@@ -26,15 +25,4 @@ export type WaterUniforms = {
   uFlowJetData: { value: THREE.Vector4[] };
   uFlowJetParams: { value: THREE.Vector3[] };
   uFlowJetCount: { value: number };
-};
-
-export type WaterSimulationUniforms = {
-  uState: { value: THREE.Texture | null };
-  uSimWorld: { value: THREE.Vector4 };
-  uPoolData: { value: THREE.Vector4 };
-  uImpulseData: { value: THREE.Vector4[] };
-  uImpulseCount: { value: number };
-  uStepScale: { value: number };
-  uWaveKick: { value: number };
-  uWallReflectance: { value: number };
 };

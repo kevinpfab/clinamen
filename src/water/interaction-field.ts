@@ -1,45 +1,30 @@
-import * as THREE from "three";
 import { maxFlowJets, maxRipples, waterWaveSpeed } from "../config";
-import {
-  basinMaskShader,
-  createFieldTarget,
-  fieldVertexShader,
-  renderFieldPass,
-} from "./field-pass";
 import { waterUniforms } from "./uniforms";
 import { noisePeriod } from "./noise-texture";
 
-const interactionFieldTarget = createFieldTarget("Basin water interaction field", THREE.RGFormat);
-waterUniforms.uInteractionFieldMap.value = interactionFieldTarget.texture;
+// The ripple rings, drag wakes, and jets, written as formulas instead of
+// simulated. A shader that includes this can ask interactionField(p) for their
+// height and energy at p.
+export const interactionFieldUniforms = {
+  uTime: waterUniforms.uTime,
+  uNoiseMap: waterUniforms.uNoiseMap,
+  uRippleCenters: waterUniforms.uRippleCenters,
+  uRippleData: waterUniforms.uRippleData,
+  uRippleCount: waterUniforms.uRippleCount,
+  uFlowJetData: waterUniforms.uFlowJetData,
+  uFlowJetParams: waterUniforms.uFlowJetParams,
+  uFlowJetCount: waterUniforms.uFlowJetCount,
+};
 
-const interactionFieldMaterial = new THREE.ShaderMaterial({
-  uniforms: {
-    uTime: waterUniforms.uTime,
-    uNoiseMap: waterUniforms.uNoiseMap,
-    uSimWorld: waterUniforms.uSimWorld,
-    uPoolData: waterUniforms.uPoolData,
-    uRippleCenters: waterUniforms.uRippleCenters,
-    uRippleData: waterUniforms.uRippleData,
-    uRippleCount: waterUniforms.uRippleCount,
-    uFlowJetData: waterUniforms.uFlowJetData,
-    uFlowJetParams: waterUniforms.uFlowJetParams,
-    uFlowJetCount: waterUniforms.uFlowJetCount,
-  },
-  vertexShader: fieldVertexShader,
-  fragmentShader: `
-    precision highp float;
-
+export const interactionFieldShader = `
     uniform float uTime;
     uniform sampler2D uNoiseMap;
-    uniform vec4 uSimWorld;
     uniform vec4 uRippleCenters[${maxRipples}];
     uniform vec4 uRippleData[${maxRipples}];
     uniform int uRippleCount;
     uniform vec4 uFlowJetData[${maxFlowJets}];
     uniform vec3 uFlowJetParams[${maxFlowJets}];
     uniform int uFlowJetCount;
-
-    varying vec2 vUv;
 
     const float BASIN_TAU = 6.28318530718;
     const float WAVE_SPEED = ${waterWaveSpeed.toFixed(4)};
@@ -52,8 +37,6 @@ const interactionFieldMaterial = new THREE.ShaderMaterial({
       float scaled = (value - center) / max(width, 0.001);
       return exp(-(scaled * scaled));
     }
-
-    ${basinMaskShader}
 
     // Height and energy of every ripple at p.
     vec2 rippleField(vec2 p) {
@@ -303,25 +286,7 @@ const interactionFieldMaterial = new THREE.ShaderMaterial({
       return wake * vec2(0.84, 0.86) + clamp(channel, 0.0, 1.35) * vec2(0.0035, 0.072);
     }
 
-    void main() {
-      vec2 p = uSimWorld.xy + vUv * uSimWorld.zw;
-      float mask = basinMask(p);
-      if (mask <= 0.001) {
-        gl_FragColor = vec4(0.0);
-        return;
-      }
-
-      vec2 field = rippleField(p) * 0.66 + flowJetField(p);
-      gl_FragColor = vec4(field * mask, 0.0, 1.0);
+    vec2 interactionField(vec2 p) {
+      return rippleField(p) * 0.66 + flowJetField(p);
     }
-  `,
-});
-
-export function updateInteractionField() {
-  renderFieldPass(interactionFieldMaterial, interactionFieldTarget);
-}
-
-export function disposeInteractionField() {
-  interactionFieldTarget.dispose();
-  interactionFieldMaterial.dispose();
-}
+`;

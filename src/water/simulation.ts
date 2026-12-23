@@ -3,6 +3,7 @@ import {
   debugSettings,
   maxWaterImpulses,
   waterFieldSize,
+  waterSimulationStep,
   waterWaveSpeed,
 } from "../config";
 import { renderer } from "../core/stage";
@@ -14,7 +15,6 @@ import {
   renderFieldPass,
 } from "./field-pass";
 import { waterUniforms } from "./uniforms";
-import type { WaterSimulationUniforms } from "./types";
 import { WaterImpulseQueue } from "./impulses";
 
 // A GPGPU height-field simulation rendered to ping-pong float targets. Bowl
@@ -25,13 +25,12 @@ let writeTarget = createFieldTarget("Basin water simulation B", THREE.RGBAFormat
 waterUniforms.uHeightMap.value = readTarget.texture;
 
 const pendingImpulses = new WaterImpulseQueue(maxWaterImpulses);
-const waterSimulationUniforms: WaterSimulationUniforms = {
+const waterSimulationUniforms = {
   uState: waterUniforms.uHeightMap,
   uSimWorld: waterUniforms.uSimWorld,
   uPoolData: waterUniforms.uPoolData,
   uImpulseData: { value: pendingImpulses.slots },
   uImpulseCount: { value: 0 },
-  uStepScale: { value: 1 },
   uWaveKick: { value: 0 },
   uWallReflectance: { value: debugSettings.wallReflectance },
 };
@@ -45,7 +44,6 @@ const waterSimulationMaterial = new THREE.ShaderMaterial({
     uniform vec4 uSimWorld;
     uniform vec4 uImpulseData[${maxWaterImpulses}];
     uniform int uImpulseCount;
-    uniform float uStepScale;
     uniform float uWaveKick;
     uniform float uWallReflectance;
 
@@ -97,13 +95,13 @@ const waterSimulationMaterial = new THREE.ShaderMaterial({
       float laplacian = cardinal * 0.8 + diagonal * 0.2 - height * 4.0;
       float gradientEnergy = abs(leftHeight - rightHeight) + abs(downHeight - upHeight);
 
-      velocity += laplacian * uWaveKick * uStepScale;
-      velocity -= height * 0.018 * uStepScale;
-      velocity *= pow(0.982, uStepScale);
-      height += velocity * 0.34 * uStepScale;
-      height *= pow(0.998, uStepScale);
-      energy += (abs(laplacian) * 0.092 + gradientEnergy * 0.034 + abs(velocity) * 0.018) * uStepScale;
-      energy *= pow(0.956, uStepScale);
+      velocity += laplacian * uWaveKick;
+      velocity -= height * 0.018;
+      velocity *= 0.982;
+      height += velocity * 0.34;
+      height *= 0.998;
+      energy += abs(laplacian) * 0.092 + gradientEnergy * 0.034 + abs(velocity) * 0.018;
+      energy *= 0.956;
 
       float wall = basinWall(p);
       for (int i = 0; i < ${maxWaterImpulses}; i++) {
@@ -137,10 +135,10 @@ const waterSimulationMaterial = new THREE.ShaderMaterial({
       // The wall band absorbs incident waves; reflectance dials the
       // absorption back so part of each wavefront rebounds off the rim and
       // interferes with later rings instead of dying at the edge.
-      velocity -= height * wall * mix(0.080, 0.028, uWallReflectance) * uStepScale;
-      velocity *= pow(mix(1.0, mix(0.70, 0.995, uWallReflectance), wall), uStepScale);
-      height *= mix(1.0, mix(0.82, 0.998, uWallReflectance), wall * uStepScale);
-      energy *= mix(1.0, mix(0.58, 0.92, uWallReflectance), wall * uStepScale);
+      velocity -= height * wall * mix(0.080, 0.028, uWallReflectance);
+      velocity *= mix(1.0, mix(0.70, 0.995, uWallReflectance), wall);
+      height *= mix(1.0, mix(0.82, 0.998, uWallReflectance), wall);
+      energy *= mix(1.0, mix(0.58, 0.92, uWallReflectance), wall);
 
       height *= mask;
       velocity *= mask;
@@ -232,24 +230,20 @@ export function clearWaterSimulation() {
   renderer.setRenderTarget(null);
 }
 
-export function updateWaterSimulation(delta: number) {
+// Advances the water by one fixed step. The damping constants in the shader are
+// per step.
+export function updateWaterSimulation() {
   waterSimulationUniforms.uImpulseCount.value = pendingImpulses.count;
-  const clampedDelta = Math.min(delta, 0.04);
 
   // Derive the integration constant from the wave speed in world units so
   // ring propagation matches the analytic ripple layers on every device.
-  // courant2 = (c * dt / dx)^2; the shader applies uWaveKick * uStepScale to
-  // velocity and 0.34 * uStepScale to height, so fold both factors back out.
-  // The clamp keeps the scheme inside the 9-point stencil stability limit
-  // (~0.625 for 0.8/0.2 weights) with margin.
+  // courant2 = (c * dt / dx)^2; the shader applies uWaveKick to velocity and
+  // 0.34 to height, so fold the 0.34 back out. The clamp keeps the scheme
+  // inside the 9-point stencil stability limit (~0.625 for 0.8/0.2 weights)
+  // with margin.
   const texelWorldSize = waterUniforms.uSimWorld.value.z / waterFieldSize;
-  const stepScale = THREE.MathUtils.clamp(clampedDelta * 60, 0.35, 1.65);
-  const courant2 = Math.min(
-    ((waterWaveSpeed * clampedDelta) / Math.max(texelWorldSize, 0.0001)) ** 2,
-    0.5,
-  );
-  waterSimulationUniforms.uStepScale.value = stepScale;
-  waterSimulationUniforms.uWaveKick.value = courant2 / (0.34 * stepScale * stepScale);
+  const courant2 = Math.min(((waterWaveSpeed * waterSimulationStep) / texelWorldSize) ** 2, 0.5);
+  waterSimulationUniforms.uWaveKick.value = courant2 / 0.34;
   waterSimulationUniforms.uWallReflectance.value = THREE.MathUtils.clamp(
     debugSettings.wallReflectance,
     0,

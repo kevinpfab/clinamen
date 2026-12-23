@@ -26,7 +26,6 @@ import { createLighting } from "./core/lighting";
 import { createRoom } from "./room/room";
 import { addCollisionRipple, updateRipples } from "./water/ripples";
 import { disposeBowlField, updateBowlField } from "./water/bowl-field";
-import { disposeInteractionField, updateInteractionField } from "./water/interaction-field";
 import { disposeWaveState, updateWaveState } from "./water/wave-state";
 import { disposeNoiseTexture } from "./water/noise-texture";
 import { BasinAudio } from "./audio/basin-audio";
@@ -142,7 +141,7 @@ function stepWaterSimulation(delta: number) {
   );
 
   while (waterSimulationAccumulator >= waterSimulationStep) {
-    updateWaterSimulation(waterSimulationStep);
+    updateWaterSimulation();
     waterSimulationAccumulator -= waterSimulationStep;
   }
 }
@@ -176,8 +175,6 @@ function animate(now: DOMHighResTimeStamp) {
   diagnostics?.beginGpuWork();
   updateBowlField(bowlSystem.bowls);
   diagnostics?.mark("bowlField");
-  updateInteractionField();
-  diagnostics?.mark("interactionField");
   emitFlowJetImpulses(elapsed);
   diagnostics?.mark("flowImpulses");
   stepWaterSimulation(delta);
@@ -269,7 +266,6 @@ export function disposeApp(options: DisposeAppOptions = {}) {
   room.dispose();
   lighting.dispose();
   if (disposeSharedResources) {
-    disposeInteractionField();
     disposeBowlField();
     disposeWaveState();
     disposeWaterSimulation();
