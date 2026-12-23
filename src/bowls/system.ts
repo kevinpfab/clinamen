@@ -52,7 +52,10 @@ export class BowlSystem {
   };
   private readonly currentVelocity = new THREE.Vector2();
 
-  constructor(private readonly bus: EventBus<BasinEvents>) {}
+  constructor(
+    private readonly bus: EventBus<BasinEvents>,
+    private readonly porcelain: THREE.MeshPhysicalMaterial,
+  ) {}
 
   get bowls() {
     return this.bowlsInternal;
@@ -263,7 +266,7 @@ export class BowlSystem {
 
   private createBowls(): BowlBody[] {
     const bodies: BowlBody[] = [];
-    const instances = createBowlInstanceRenderer(simulationSettings.bowlCount);
+    const instances = createBowlInstanceRenderer(simulationSettings.bowlCount, this.porcelain);
 
     for (let i = 0; i < simulationSettings.bowlCount; i += 1) {
       const radius = getBowlRadius(i, simulationSettings.bowlCount);
@@ -413,10 +416,4 @@ export class BowlSystem {
   private canPlayImpactTone(impactMomentum: number) {
     return impactMomentum >= debugSettings.impactMomentumFloor;
   }
-}
-
-export function createBowlSystem(bus: EventBus<BasinEvents>) {
-  const system = new BowlSystem(bus);
-  system.rebuild();
-  return system;
 }

@@ -59,9 +59,11 @@ function createNoiseTexture() {
   );
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.minFilter = THREE.LinearFilter;
+  // The hall looks at the noise from far away; let it soften with distance.
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
-  texture.generateMipmaps = false;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
   texture.needsUpdate = true;
   texture.name = "Basin tiling value noise";
   return texture;

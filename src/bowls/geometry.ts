@@ -1,10 +1,13 @@
 import * as THREE from "three";
-import { bowlImpactRimInnerRadius, bowlLatheSegments, bowlWallStraightness } from "../config";
+import { bowlImpactRimInnerRadius, bowlLatheSegments } from "../config";
 import type { BowlShellProfile } from "./types";
 import { getBowlHeight } from "./tuning";
 
 // Shared bowl profiles. The render path instances these unit-radius geometries
 // and applies per-bowl transforms instead of allocating geometry per bowl.
+
+// Points down each wall of a bowl.
+const wallSteps = 10;
 
 // How far the hero's intro flare band curls over the outside of the rounded
 // rim, as a fraction of bowl height (the lip's outer base sits at ~1.0). Just
@@ -22,8 +25,6 @@ export function getBowlRimY(radius: number) {
 export function createBowlShellProfile(radius: number): BowlShellProfile {
   const height = getBowlHeight(radius);
   const rimRoundness = getBowlRimRoundness(radius);
-  const wallRadius = (current: number, straighter: number) =>
-    THREE.MathUtils.lerp(current, straighter, bowlWallStraightness);
 
   // The rim lip is a shallow arc bridging the outer and inner walls so the
   // profile never pinches into a knife edge at the top.
@@ -40,28 +41,51 @@ export function createBowlShellProfile(radius: number): BowlShellProfile {
   };
 
   const outer = [
-    new THREE.Vector2(0, height * 0.050),
-    new THREE.Vector2(radius * 0.54, height * 0.035),
-    new THREE.Vector2(radius * wallRadius(0.76, 0.88), height * 0.080),
-    new THREE.Vector2(radius * 0.998, height * 0.880),
+    ...createCurvedWall(radius * 0.998, height * 0.88, height * 0.03, 2.6).reverse(),
     rimLip(0),
     rimLip(0.25),
     rimLip(0.5),
   ];
   const inner = [
     rimLip(0.75),
-    rimLip(1),
-    new THREE.Vector2(radius * wallRadius(0.690, 0.800), height * 0.420),
-    new THREE.Vector2(radius * 0.220, height * 0.082),
-    new THREE.Vector2(0, height * 0.075),
+    ...createCurvedWall(rimInnerX, height, height * 0.1, 2.7),
   ];
+  return { full: [...outer, ...inner], outer, inner, rimY: height + rimRoundness };
+}
 
-  return {
-    full: [...outer, ...inner],
-    outer,
-    inner,
-    rimY: height + rimRoundness,
-  };
+// A superellipse from the widest point down to the center of the base: the
+// continuous curve of a thrown bowl, with no facets for light to catch on.
+function createCurvedWall(widest: number, top: number, bottom: number, exponent: number) {
+  return Array.from({ length: wallSteps + 1 }, (_, step) => {
+    const angle = (step / wallSteps) * Math.PI * 0.5;
+    const across = step === wallSteps ? 0 : Math.cos(angle) ** (2 / exponent);
+    const down = Math.sin(angle) ** (2 / exponent);
+    return new THREE.Vector2(widest * across, top - (top - bottom) * down);
+  });
+}
+
+// Where the water's surface meets the middle of the wall, for a unit bowl
+// whose base sits `depth` below the water. 0 once the rim is under.
+export function getWaterlineRadius(depth: number) {
+  const { outer, inner, rimY } = createBowlShellProfile(1);
+  if (depth >= rimY) {
+    return 0;
+  }
+  const outerRadius = sampleWallRadius(outer, depth);
+  // The very crest of the lip belongs to the outer curve alone.
+  const innerRadius = sampleWallRadius(inner, depth) || outerRadius;
+  return (outerRadius + innerRadius) / 2;
+}
+
+function sampleWallRadius(wall: THREE.Vector2[], height: number) {
+  for (let i = 0; i < wall.length - 1; i += 1) {
+    const a = wall[i];
+    const b = wall[i + 1];
+    if ((height - a.y) * (height - b.y) <= 0 && a.y !== b.y) {
+      return THREE.MathUtils.lerp(a.x, b.x, (height - a.y) / (b.y - a.y));
+    }
+  }
+  return 0;
 }
 
 // Height of the bowl's inner/outer wall at a given radius, walking a descending
@@ -154,12 +178,20 @@ export function createHeroBowlRimGeometry(segments: number) {
 }
 
 export function createInstancedBowlShellGeometry() {
-  return new THREE.LatheGeometry(createBowlShellProfile(1).full, bowlLatheSegments);
-}
-
-export function createInstancedBowlReflectionGeometry() {
-  const geometry = new THREE.LatheGeometry(createBowlShellProfile(1).outer, bowlLatheSegments);
-  geometry.scale(1, -1, 1);
+  const profile = createBowlShellProfile(1);
+  // aBowlForm: x is 1 on the inner wall, y is depth inside the bowl from the
+  // rim (0) to the base (near 1). Lathes store one whole profile per segment.
+  const geometry = new THREE.LatheGeometry(profile.full, bowlLatheSegments);
+  const firstInnerPoint = profile.outer.length + 2;
+  const form = new Float32Array((bowlLatheSegments + 1) * profile.full.length * 2);
+  for (let i = 0; i < form.length / 2; i += 1) {
+    const point = i % profile.full.length;
+    if (point >= firstInnerPoint) {
+      form[i * 2] = 1;
+      form[i * 2 + 1] = 1 - profile.full[point].y / profile.rimY;
+    }
+  }
+  geometry.setAttribute("aBowlForm", new THREE.BufferAttribute(form, 2));
   return geometry;
 }
 

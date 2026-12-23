@@ -9,7 +9,7 @@ import {
 import { getWaterSurfaceRadius } from "../core/world";
 import { pseudoRandom } from "../core/math";
 import type { LightingSystem } from "../core/lighting";
-import { getBowlCenterLimit } from "../bowls/tuning";
+import { getBowlCenterLimit, getBowlPlaneY } from "../bowls/tuning";
 import { createHeroBowlRimGeometry, getBowlRimY } from "../bowls/geometry";
 import { createBowlHeroResonanceMaterial } from "../bowls/materials";
 import { heroBowlRimSegments } from "../config";
@@ -26,8 +26,8 @@ import type { BasinEvents, EventBus } from "../core/events";
 // wave expanding from the first bowl. Nothing else is scripted: once bowls
 // emerge, the ordinary drift simulation produces the piece.
 
-// Darkness. Exposure reaches the lit materials (porcelain, wood); uSceneDim
-// reaches the unlit custom shaders (water, floor, reflections, spray). The
+// Darkness. Exposure reaches the lit materials (porcelain); uSceneDim
+// reaches the unlit custom shaders (the hall, water, floor). The
 // power curve roughly matches ACES crush so both fade in step.
 const titleExposure = 0.055;
 const sceneDimExponent = 1.25;
@@ -168,6 +168,8 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
   hero.velocity.set(0, 0);
   const heroX = 0;
   const heroZ = 0;
+  // Aim relative to the bowl, which floats below the water plane.
+  const targetY = titleTargetY + getBowlPlaneY(hero.radius);
   deps.bowlSystem.setFrozen(true);
 
   // The spawn scatter can leave overlapping pairs (its sampler falls back to
@@ -319,16 +321,10 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
     (heroRim.material as THREE.ShaderMaterial).dispose();
   }
 
-  // The world lights start off entirely: only the spotlight touches the frame.
-  const baseHemisphereIntensity = deps.lighting.hemisphere.intensity;
+  // The sun starts off entirely: only the spotlight touches the frame.
   const baseKeyIntensity = deps.lighting.key.intensity;
-  deps.lighting.hemisphere.intensity = 0;
   deps.lighting.key.intensity = 0;
 
-  const originalBackground = (scene.background as THREE.Color).clone();
-  const introBackground = new THREE.Color(0x000000);
-  const workingBackground = introBackground.clone();
-  scene.background = workingBackground;
   renderer.toneMappingExposure = titleExposure;
   waterUniforms.uSceneDim.value = Math.pow(titleExposure, sceneDimExponent);
 
@@ -487,8 +483,6 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
     const exposure = logLerp(titleExposure, 1, progress);
     renderer.toneMappingExposure = exposure;
     waterUniforms.uSceneDim.value = Math.pow(exposure, sceneDimExponent);
-    workingBackground.lerpColors(introBackground, originalBackground, progress);
-    deps.lighting.hemisphere.intensity = baseHemisphereIntensity * progress;
     deps.lighting.key.intensity = baseKeyIntensity * progress;
     spotlight.intensity = spotlightIntensity * (1 - progress);
     fillLight.intensity = fillLightIntensity * (1 - progress);
@@ -497,8 +491,6 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
   function restoreLighting() {
     renderer.toneMappingExposure = 1;
     waterUniforms.uSceneDim.value = 1;
-    scene.background = originalBackground;
-    deps.lighting.hemisphere.intensity = baseHemisphereIntensity;
     deps.lighting.key.intensity = baseKeyIntensity;
     scene.remove(spotlight, spotlight.target, fillLight, fillLight.target);
     spotlight.dispose();
@@ -574,7 +566,7 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
         // Title: hold the close-up with a barely-there breath of motion.
         titleAzimuth = Math.sin(time * 0.16) * titleAzimuthDrift;
         hero.mesh.position.y += Math.sin(time * 0.85) * 0.006;
-        setIntroCamera(titleAzimuth, titlePitch, titleDistance, heroX, titleTargetY, heroZ);
+        setIntroCamera(titleAzimuth, titlePitch, titleDistance, heroX, targetY, heroZ);
         return;
       }
 
@@ -607,7 +599,7 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
           THREE.MathUtils.lerp(titlePitch, pose.pitch, cameraEase),
           logLerp(titleDistance, pose.distance, cameraEase),
           heroX * (1 - cameraEase),
-          titleTargetY * (1 - cameraEase),
+          targetY * (1 - cameraEase),
           heroZ * (1 - cameraEase),
         );
         applyDarkness(smootherstep(exposureProgress));

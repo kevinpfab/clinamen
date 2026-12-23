@@ -3,16 +3,11 @@ import {
   bowlImpactColorIntensity,
   bowlImpactInwardReachScale,
   bowlImpactRimInnerRadius,
-  waterSimulationSize,
 } from "../config";
-import { waterUniforms } from "../water/uniforms";
 
-// Porcelain bowl materials plus the water-reflection and resonance-pulse shaders.
-export const porcelainBaseColor = new THREE.Color(0xf4efe3);
+// The blush and rim flare of a struck bowl.
 export const porcelainPulseWarmColor = new THREE.Color(0xff9f72);
 export const porcelainPulseCoolColor = new THREE.Color(0x70f4ff);
-export const porcelainBaseRoughness = 0.54;
-export const porcelainBaseClearcoat = 0.42;
 export const bowlResonancePulseLifetime = 0.68;
 const bowlPulseEnvelopeLimit = 1.25 * bowlImpactColorIntensity;
 const bowlPulseMixLimit = THREE.MathUtils.clamp(0.64 * bowlImpactColorIntensity, 0.64, 0.92);
@@ -21,37 +16,18 @@ const bowlPulseEmissiveContact = 0.22 * bowlImpactColorIntensity;
 const bowlPulseRoughnessLift = 0.155 * bowlImpactColorIntensity;
 const bowlRimInnerFeatherEnd = Math.min(0.96, bowlImpactRimInnerRadius + 0.035);
 const bowlRimPulseStrengthLimit = 1.4 * bowlImpactColorIntensity;
-const reflectionRefractionOffsetLimit = 0.115;
-const reflectionEdgeFeatherMin = 0.055;
-const reflectionEdgeFeatherMax = 0.135;
 
-export const porcelainMaterial = new THREE.MeshPhysicalMaterial({
-  color: porcelainBaseColor,
-  roughness: porcelainBaseRoughness,
-  metalness: 0,
-  clearcoat: porcelainBaseClearcoat,
-  clearcoatRoughness: 0.28,
-  emissive: 0x000000,
-  emissiveIntensity: 1,
-  reflectivity: 0.48,
-  ior: 1.48,
-  side: THREE.DoubleSide,
-});
-
-export function createInstancedPorcelainMaterial() {
-  const material = porcelainMaterial.clone();
-  material.color.copy(porcelainBaseColor);
-  material.emissive.set(0x000000);
-  material.roughness = porcelainBaseRoughness;
-  material.clearcoat = porcelainBaseClearcoat;
-  material.clearcoatRoughness = 0.28;
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uBowlPulseWarmColor = { value: porcelainPulseWarmColor };
-    shader.uniforms.uBowlPulseCoolColor = { value: porcelainPulseCoolColor };
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "#include <common>",
-        `#include <common>
+// The warm-to-cool blush that crosses a bowl when it is struck.
+export function addBowlPulse(
+  shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string },
+  strength = 1,
+) {
+  shader.uniforms.uBowlPulseWarmColor = { value: porcelainPulseWarmColor };
+  shader.uniforms.uBowlPulseCoolColor = { value: porcelainPulseCoolColor };
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "#include <common>",
+      `#include <common>
 attribute float aBowlToneRatio;
 attribute float aBowlPulseEnvelope;
 attribute vec2 aBowlImpactDirection;
@@ -59,31 +35,31 @@ varying float vBowlToneRatio;
 varying float vBowlPulseEnvelope;
 varying vec2 vBowlLocalRadial;
 varying vec2 vBowlImpactDirection;`,
-      )
-      .replace(
-        "#include <begin_vertex>",
-        `vBowlToneRatio = aBowlToneRatio;
+    )
+    .replace(
+      "#include <begin_vertex>",
+      `vBowlToneRatio = aBowlToneRatio;
 vBowlPulseEnvelope = aBowlPulseEnvelope;
 vec2 bowlLocalOffset = position.xz;
 vBowlLocalRadial = length(bowlLocalOffset) > 0.001 ? normalize(bowlLocalOffset) : vec2(1.0, 0.0);
 vBowlImpactDirection = aBowlImpactDirection;
 #include <begin_vertex>`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      "#include <common>",
+      `#include <common>
 uniform vec3 uBowlPulseWarmColor;
 uniform vec3 uBowlPulseCoolColor;
 varying float vBowlToneRatio;
 varying float vBowlPulseEnvelope;
 varying vec2 vBowlLocalRadial;
 varying vec2 vBowlImpactDirection;`,
-      )
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-float bowlPulseEnvelope = clamp(vBowlPulseEnvelope * ${bowlImpactColorIntensity.toFixed(3)}, 0.0, ${bowlPulseEnvelopeLimit.toFixed(3)});
+    )
+    .replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+float bowlPulseEnvelope = clamp(vBowlPulseEnvelope * ${(bowlImpactColorIntensity * strength).toFixed(3)}, 0.0, ${bowlPulseEnvelopeLimit.toFixed(3)});
 vec2 bowlImpactDirection = length(vBowlImpactDirection) > 0.001
   ? normalize(vBowlImpactDirection)
   : vec2(1.0, 0.0);
@@ -94,177 +70,18 @@ float bowlContactSide = smoothstep(-0.32, 0.82, dot(bowlLocalRadial, bowlImpactD
 float bowlBodyPulse = bowlPulseEnvelope * (0.24 + bowlContactSide * 0.52);
 vec3 bowlPulseColor = mix(uBowlPulseWarmColor, uBowlPulseCoolColor, clamp(vBowlToneRatio, 0.0, 1.0));
 diffuseColor.rgb = mix(diffuseColor.rgb, bowlPulseColor, clamp(bowlBodyPulse, 0.0, ${bowlPulseMixLimit.toFixed(3)}));`,
-      )
-      .replace(
-        "#include <roughnessmap_fragment>",
-        `#include <roughnessmap_fragment>
+    )
+    .replace(
+      "#include <roughnessmap_fragment>",
+      `#include <roughnessmap_fragment>
 roughnessFactor = clamp(roughnessFactor - bowlPulseEnvelope * ${bowlPulseRoughnessLift.toFixed(3)}, 0.24, roughness);`,
-      )
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>
+    )
+    .replace(
+      "#include <emissivemap_fragment>",
+      `#include <emissivemap_fragment>
 totalEmissiveRadiance += bowlPulseColor * bowlPulseEnvelope * (${bowlPulseEmissiveBase.toFixed(3)} + bowlContactSide * ${bowlPulseEmissiveContact.toFixed(3)});`,
-      );
-  };
-  material.customProgramCacheKey = () => `basin-instanced-porcelain-v3-${bowlImpactColorIntensity}`;
-  return material;
+    );
 }
-
-export const reflectionMaterial = new THREE.ShaderMaterial({
-  uniforms: {
-    uTime: waterUniforms.uTime,
-    uHeightMap: waterUniforms.uHeightMap,
-    uInteractionFieldMap: waterUniforms.uInteractionFieldMap,
-    uSimWorld: waterUniforms.uSimWorld,
-    uPoolData: waterUniforms.uPoolData,
-    uSceneDim: waterUniforms.uSceneDim,
-    uOpacity: { value: 0.5 },
-  },
-  vertexShader: `
-    uniform float uTime;
-    uniform sampler2D uHeightMap;
-    uniform sampler2D uInteractionFieldMap;
-    uniform vec4 uSimWorld;
-    uniform vec4 uPoolData;
-
-    varying vec3 vWorldPosition;
-    varying float vReflectionFade;
-    varying float vWaterMotion;
-    varying vec2 vRefractionOffset;
-
-    float basinMask(vec2 p) {
-      float radius = max(uPoolData.z, 0.001);
-      float softness = clamp(uPoolData.w * 0.22, 0.060, 0.180);
-      float d = length(p - uPoolData.xy);
-      return 1.0 - smoothstep(radius - softness, radius, d);
-    }
-
-    vec2 simulationUv(vec2 p) {
-      return (p - uSimWorld.xy) / max(uSimWorld.zw, vec2(0.001));
-    }
-
-    vec3 simulatedStateAtUv(vec2 uv) {
-      vec2 safeUv = clamp(uv, 0.001, 0.999);
-      vec2 p = uSimWorld.xy + safeUv * uSimWorld.zw;
-      float mask = basinMask(p);
-      return texture2D(uHeightMap, safeUv).rgb * mask;
-    }
-
-    vec2 simulatedSlope(vec2 p, out float height, out float energy) {
-      vec2 uv = simulationUv(p);
-      vec2 texel = vec2(${1 / waterSimulationSize});
-      vec2 worldTexel = max(uSimWorld.zw * texel, vec2(0.001));
-      vec3 center = simulatedStateAtUv(uv);
-      float leftHeight = simulatedStateAtUv(uv - vec2(texel.x, 0.0)).r;
-      float rightHeight = simulatedStateAtUv(uv + vec2(texel.x, 0.0)).r;
-      float downHeight = simulatedStateAtUv(uv - vec2(0.0, texel.y)).r;
-      float upHeight = simulatedStateAtUv(uv + vec2(0.0, texel.y)).r;
-      height = center.r;
-      energy = center.b;
-      return vec2(leftHeight - rightHeight, downHeight - upHeight) / (worldTexel * 2.0);
-    }
-
-    vec4 interactionFieldAt(vec2 p) {
-      return texture2D(uInteractionFieldMap, clamp(simulationUv(p), 0.001, 0.999));
-    }
-
-    vec2 interactionFieldRefraction(vec2 p, out float interactionEnergy) {
-      float sampleStep = 0.050;
-      vec4 center = interactionFieldAt(p);
-      vec2 slope = vec2(
-        interactionFieldAt(p + vec2(sampleStep, 0.0)).x - interactionFieldAt(p - vec2(sampleStep, 0.0)).x,
-        interactionFieldAt(p + vec2(0.0, sampleStep)).x - interactionFieldAt(p - vec2(0.0, sampleStep)).x
-      ) / max(sampleStep * 2.0, 0.001);
-      interactionEnergy = center.z + abs(center.x) * 0.72 + center.w * 0.18;
-      return -slope * (0.026 + clamp(interactionEnergy, 0.0, 1.0) * 0.030);
-    }
-
-    vec2 clampReflectionOffset(vec2 offset) {
-      float distance = length(offset);
-      float limit = ${reflectionRefractionOffsetLimit.toFixed(3)};
-      return distance > limit ? offset * (limit / max(distance, 0.001)) : offset;
-    }
-
-    void main() {
-      vec4 instancePosition = vec4(position, 1.0);
-      #ifdef USE_INSTANCING
-        instancePosition = instanceMatrix * instancePosition;
-      #endif
-      vec4 worldPosition = modelMatrix * instancePosition;
-      float height = 0.0;
-      float simulationEnergy = 0.0;
-      float interactionEnergy = 0.0;
-      vec2 slope = simulatedSlope(worldPosition.xz, height, simulationEnergy);
-      vec2 interactionRefraction = interactionFieldRefraction(worldPosition.xz, interactionEnergy);
-      vec2 shimmer = vec2(
-        sin(worldPosition.z * 7.4 + uTime * 0.92) + sin((worldPosition.x + worldPosition.z) * 4.8 - uTime * 0.64),
-        cos(worldPosition.x * 6.8 - uTime * 0.78) + sin((worldPosition.x - worldPosition.z) * 4.2 + uTime * 0.58)
-      );
-      float reflectionFade = smoothstep(-1.35, -0.04, worldPosition.y);
-      float motion = clamp(
-          abs(height) * 1.8
-            + simulationEnergy * 0.50
-          + interactionEnergy * 1.12
-          + length(slope) * 0.080,
-        0.0,
-        1.0
-      );
-      vec2 refractionOffset = slope * (0.034 + motion * 0.036) * (0.62 + reflectionFade * 0.46)
-        + interactionRefraction * (1.04 + reflectionFade * 0.40)
-        + shimmer * (0.0025 + motion * 0.0065);
-      refractionOffset = clampReflectionOffset(refractionOffset);
-      worldPosition.xz += refractionOffset;
-
-      vWorldPosition = worldPosition.xyz;
-      vReflectionFade = reflectionFade;
-      vWaterMotion = clamp(motion + length(refractionOffset) * 3.2 + length(shimmer) * 0.018, 0.0, 1.0);
-      vRefractionOffset = refractionOffset;
-      gl_Position = projectionMatrix * viewMatrix * worldPosition;
-    }
-  `,
-  fragmentShader: `
-    precision highp float;
-
-    uniform float uOpacity;
-    uniform float uSceneDim;
-    uniform vec4 uPoolData;
-
-    varying vec3 vWorldPosition;
-    varying float vReflectionFade;
-    varying float vWaterMotion;
-    varying vec2 vRefractionOffset;
-
-    float reflectionPoolVisibility(vec2 p) {
-      float radius = max(uPoolData.z, 0.001);
-      float edgeFeather = clamp(uPoolData.w * 0.20, ${reflectionEdgeFeatherMin.toFixed(3)}, ${reflectionEdgeFeatherMax.toFixed(3)});
-      float distanceFromCenter = length(p - uPoolData.xy);
-      return 1.0 - smoothstep(radius - edgeFeather, radius, distanceFromCenter);
-    }
-
-    void main() {
-      vec3 poolBlue = vec3(0.000, 0.561, 0.776);
-      vec3 bowlIvory = vec3(0.900, 0.880, 0.800);
-      float body = clamp(vReflectionFade, 0.0, 1.0);
-      float band = smoothstep(-1.08, -0.18, vWorldPosition.y) * (1.0 - smoothstep(-0.18, -0.02, vWorldPosition.y));
-      float refractionBreakup = smoothstep(0.010, 0.090, length(vRefractionOffset));
-      vec3 blueReflection = mix(poolBlue * 0.34, poolBlue * 1.02, body);
-      vec3 ivoryReflection = mix(poolBlue * 0.46, bowlIvory, 0.34 + body * 0.30);
-      vec3 color = mix(blueReflection, ivoryReflection, 0.46);
-      color += mix(poolBlue, bowlIvory, 0.32) * band * 0.20;
-      color = mix(color, poolBlue * 0.76, refractionBreakup * 0.16);
-      float poolVisibility = reflectionPoolVisibility(vWorldPosition.xz);
-      float alpha = uOpacity * (0.46 + body * 0.64) * (1.0 - vWaterMotion * 0.18 - refractionBreakup * 0.12) * poolVisibility;
-      if (alpha <= 0.001) {
-        discard;
-      }
-      gl_FragColor = vec4(color * uSceneDim, alpha);
-    }
-  `,
-  transparent: true,
-  depthWrite: false,
-  side: THREE.DoubleSide,
-  toneMapped: false,
-});
 
 // The rim-flare fragment is shared: the instanced field rims feed it per-bowl
 // state through attributes, the hero's intro rim feeds it through uniforms, but
@@ -418,9 +235,4 @@ export function createBowlHeroResonanceMaterial() {
     `,
     fragmentShader: bowlResonanceFragmentShader,
   });
-}
-
-export function disposeBowlSharedMaterials() {
-  porcelainMaterial.dispose();
-  reflectionMaterial.dispose();
 }

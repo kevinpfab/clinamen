@@ -57,8 +57,8 @@ body::after {
   background: radial-gradient(
     ellipse at 50% 42%,
     transparent 26%,
-    rgb(1 8 13 / 48%) 64%,
-    rgb(1 8 13 / 88%) 100%
+    rgb(1 8 13 / 24%) 64%,
+    rgb(1 8 13 / 44%) 100%
   );
 }
 
@@ -68,8 +68,8 @@ body::after {
     background: radial-gradient(
       ellipse at 50% 42%,
       transparent 33%,
-      rgb(1 8 13 / 38%) 68%,
-      rgb(1 8 13 / 74%) 100%
+      rgb(1 8 13 / 19%) 68%,
+      rgb(1 8 13 / 37%) 100%
     );
   }
 }

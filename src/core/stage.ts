@@ -1,9 +1,5 @@
 import * as THREE from "three";
-import {
-  enableSceneShadows,
-  rendererAntialias,
-  rendererPixelRatioLimit,
-} from "../config";
+import { rendererAntialias, rendererPixelRatioLimit } from "../config";
 
 // The Stage owns the foundational Three.js singletons — renderer, scene, camera,
 // clock — plus the DOM mount. main.ts creates it before loading scene systems.
@@ -34,8 +30,6 @@ function createRenderer() {
   });
   nextRenderer.setPixelRatio(Math.min(window.devicePixelRatio, rendererPixelRatioLimit));
   nextRenderer.setSize(window.innerWidth, window.innerHeight);
-  nextRenderer.shadowMap.enabled = enableSceneShadows;
-  nextRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
   nextRenderer.toneMapping = THREE.ACESFilmicToneMapping;
   nextRenderer.toneMappingExposure = 1.0;
   nextRenderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -70,7 +64,7 @@ export function createStage(): Stage {
   app = appElement;
   clock = new THREE.Clock();
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xd6c097);
+  scene.background = new THREE.Color(0x000000);
   cameraTarget.set(0, 0, 0);
   renderer = createRenderer();
   camera = createCamera();
@@ -95,8 +89,4 @@ export function disposeStage() {
   renderer.dispose();
   scene.clear();
   stage = null;
-}
-
-export function renderScene() {
-  renderer.render(scene, camera);
 }

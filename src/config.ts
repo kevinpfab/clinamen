@@ -9,7 +9,6 @@ const coarsePointer = hasWindow &&
 export const isMobilePerformanceTarget = coarsePointer;
 export const rendererPixelRatioLimit = isMobilePerformanceTarget ? 1.5 : 2;
 export const rendererAntialias = true;
-export const enableSceneShadows = false;
 
 // Runtime-tunable settings. These objects are mutated in place (by the debug
 // panel and flow controls) and read across systems, so they are shared by
@@ -44,14 +43,12 @@ export const world = {
 
 // --- Bowl geometry ---
 export const goldenRatio = (1 + Math.sqrt(5)) / 2;
-export const bowlWallStraightness = 0.75;
 export const bowlHeightScale = 1 / goldenRatio;
-export const bowlLatheSegments = 36;
+export const bowlLatheSegments = 48;
 // The intro's hero bowl gets a far finer rim for its close-up impulse flare, so
 // the traveling wave reads as a smooth circle tracing the rounded lip rather
-// than the faceted 36-gon the instanced field rims share.
+// than the faceted 48-gon the instanced field rims share.
 export const heroBowlRimSegments = 200;
-export const bowlShellBottomHeightScale = 0.010;
 export const bowlImpactColorIntensity = isMobilePerformanceTarget ? 1.85 : 1.0;
 export const bowlImpactRimInnerRadius = isMobilePerformanceTarget ? 0.52 : 0.86;
 export const bowlImpactInwardReachScale = isMobilePerformanceTarget ? 4.25 : 1.0;
@@ -77,19 +74,19 @@ export const waterWaveSpeed = 1.15;
 // --- Intro emergence ---
 // How far below its resting plane a bowl sits while it waits to surface
 // during the intro reveal. Deep enough that even the tallest rim hides
-// beneath the opaque basin floor (-0.58) until its rise begins.
+// far below the opaque water until its rise begins.
 export const bowlEmergenceDepth = 1.35;
 
 // --- Motion / physics tuning ---
 export const velocityWorldScale = 4.2;
 export const maxDragWorldSpeed = 3.4;
 export const waterPlaneY = 0;
+// Objects on this layer appear in the water's planar reflection.
+export const mirrorLayer = 1;
 export const bowlImpactCooldown = 0.18;
 
 // --- Flow jets ---
 export const flowJetPulseInterval = 0.105;
-export const flowJetAerationParticlesPerJet = 64;
-export const maxFlowJetAerationParticles = maxFlowJets * flowJetAerationParticlesPerJet;
 
 // --- Pool framing ---
 export const waterSurfacePadding = 1.4;

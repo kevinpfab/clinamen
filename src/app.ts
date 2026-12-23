@@ -16,25 +16,16 @@ import {
   getResponsiveCameraDefaults,
 } from "./core/camera-controls";
 import { waterUniforms } from "./water/uniforms";
-import { disposeWaterSurface, water } from "./water/surface";
 import {
   clearWaterSimulation,
   disposeWaterSimulation,
   updateWaterSimulation,
 } from "./water/simulation";
 import {
-  createCircularWoodFloorGeometry,
-  disposeWoodFloor,
-  woodFloor,
-} from "./environment/wood-floor";
-import { basinFloor, disposeBasinFloor } from "./environment/basin-floor";
-import {
-  disposeFlowJets,
   emitFlowJetImpulses,
-  flowJetAerationUniforms,
   resetFlowJetTiming,
   updateFlowJetState,
-} from "./environment/flow-jets";
+} from "./water/flow-jets";
 import { createFlowShapeControl } from "./ui/flow-shape-control";
 import {
   createFpsCounter,
@@ -43,7 +34,7 @@ import {
 } from "./ui/fps-counter";
 import { createIntroSequence, type IntroSequence } from "./intro/intro";
 import { createLighting } from "./core/lighting";
-import { disposeBowlSharedMaterials } from "./bowls/materials";
+import { createRoom } from "./room/room";
 import { addCollisionRipple, updateRipples } from "./water/ripples";
 import { disposeBowlField, updateBowlField } from "./water/bowl-field";
 import { disposeInteractionField, updateInteractionField } from "./water/interaction-field";
@@ -58,8 +49,9 @@ import { createPointerController, type PointerController } from "./input/pointer
 import type { FlowShape } from "./physics/flow";
 
 const bus = new EventBus<BasinEvents>();
-const bowlSystem = new BowlSystem(bus);
 const lighting = createLighting();
+const room = createRoom(lighting);
+const bowlSystem = new BowlSystem(bus, room.porcelain);
 let pointerController: PointerController | null = null;
 let intro: IntroSequence | null = null;
 let audioEngine: BasinAudio | null = null;
@@ -216,7 +208,6 @@ function applyResolution() {
   );
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
-  flowJetAerationUniforms.uPixelRatio.value = pixelRatio;
 }
 
 function updateWorldSize() {
@@ -257,14 +248,7 @@ function updateWorldSize() {
   camera.updateProjectionMatrix();
   applyCameraOrbit();
 
-  water.scale.set(waterSurfaceRadius, waterSurfaceRadius, 1);
-  basinFloor.scale.set(waterSurfaceRadius, waterSurfaceRadius, 1);
   updateFlowJetState();
-
-  const floorExtent = waterSurfaceRadius * 2 + 34;
-  woodFloor.geometry.dispose();
-  woodFloor.geometry = createCircularWoodFloorGeometry(floorExtent, waterSurfaceRadius);
-
   waterUniforms.uSimWorld.value.set(
     -waterSurfaceRadius,
     -waterSurfaceRadius,
@@ -277,6 +261,7 @@ function updateWorldSize() {
     waterSurfaceRadius,
     Math.max(0.46, waterSurfaceRadius * 0.084),
   );
+  room.resize(waterSurfaceRadius);
   applyResolution();
   bowlSystem.keepAllInsideBounds();
 }
@@ -375,6 +360,7 @@ function animate(now: DOMHighResTimeStamp) {
   recordStep?.("waterSim");
   updateWaveState();
   recordStep?.("waveState");
+  room.update(bowlSystem.bowls);
   renderer.render(scene, camera);
   gpuFrameTimer?.endFrame();
   recordStep?.("render");
@@ -487,18 +473,14 @@ export function disposeApp(options: DisposeAppOptions = {}) {
   debugPanel?.destroy();
   gpuFrameTimer?.dispose();
   bowlSystem.dispose();
+  room.dispose();
   lighting.dispose();
   if (disposeSharedResources) {
-    disposeBowlSharedMaterials();
     disposeInteractionField();
     disposeBowlField();
     disposeWaveState();
     disposeWaterSimulation();
     disposeNoiseTexture();
-    disposeFlowJets();
-    disposeWaterSurface();
-    disposeWoodFloor();
-    disposeBasinFloor();
     disposeStage();
   }
   void audioEngine?.close();
