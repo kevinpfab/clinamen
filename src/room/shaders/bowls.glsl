@@ -18,14 +18,17 @@ float rayClearance(vec2 p, float reach, vec4 bowl) {
   return mix(9.0, length(offset - SUN_HEADING * along) - bowl.z * BOWL_RIM_RADIUS, bowl.w);
 }
 
-// The height of an average bowl's rim, used for all of them. The real ones run
-// from 0.116 to 0.231.
-const float AVERAGE_RIM_HEIGHT = 0.17;
+// Toward the sun by the shadow of a tall bowl, whose rim stands about 0.235 over
+// the water.
+const vec2 SHADOW_STEP = SUN_HEADING * 0.235 * SUN_SLANT;
 
 // Sunlight reaching a point on the water's surface past the floating bowls.
 float sunPastBowls(vec2 p, float softness) {
-  float reach = AVERAGE_RIM_HEIGHT * SUN_SLANT;
-  float near = rayClearance(p, reach, nearestBowl(p));
-  float far = rayClearance(p, reach, nearestBowl(p + SUN_HEADING * (reach + 0.12)));
+  // Shadows are as long as their bowl is tall. The second look is far enough
+  // toward the sun to find the ones whose shadow only ends here.
+  vec4 beside = nearestBowl(p);
+  vec4 sunward = nearestBowl(p + SHADOW_STEP);
+  float near = rayClearance(p, beside.z * BOWL_FREEBOARD * SUN_SLANT, beside);
+  float far = rayClearance(p, sunward.z * BOWL_FREEBOARD * SUN_SLANT, sunward);
   return smoothstep(-softness, softness, min(near, far));
 }
