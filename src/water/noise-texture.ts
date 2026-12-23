@@ -66,7 +66,7 @@ function createNoiseTexture() {
   return texture;
 }
 
-export const noiseTexture = createNoiseTexture();
+const noiseTexture = createNoiseTexture();
 waterUniforms.uNoiseMap.value = noiseTexture;
 
 export function disposeNoiseTexture() {

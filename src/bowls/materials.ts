@@ -122,8 +122,10 @@ const bowlResonanceFragmentShader = `
         float contactAngle = acos(clamp(dot(vRadial, impactDirection), -1.0, 1.0));
         float travel = smoothstep(0.0, 0.82, progress) * BASIN_PI;
         float frontWidth = mix(0.240, 0.520, progress) + pulseStrength * 0.070;
-        float leadingWave = exp(-pow((contactAngle - travel) / max(frontWidth, 0.001), 2.0));
-        float contactSpark = exp(-pow(contactAngle / 0.380, 2.0)) * (1.0 - smoothstep(0.0, 0.34, progress));
+        float leadingScaled = (contactAngle - travel) / max(frontWidth, 0.001);
+        float leadingWave = exp(-leadingScaled * leadingScaled);
+        float sparkScaled = contactAngle / 0.380;
+        float contactSpark = exp(-sparkScaled * sparkScaled) * (1.0 - smoothstep(0.0, 0.34, progress));
         float traveledAfterglow = 1.0 - smoothstep(travel - 0.100, travel + 0.420, contactAngle);
         traveledAfterglow *= smoothstep(0.025, 0.220, progress);
         float circumferencePulse = leadingWave * 1.86 + traveledAfterglow * 0.94 + contactSpark * 1.82;
@@ -188,11 +190,7 @@ export function createBowlResonanceMaterial() {
         vRadiusBand = radius;
         vRimPulse = aRimPulse;
         vImpactDirection = aRimImpactDirection;
-        vec4 instancePosition = vec4(position, 1.0);
-        #ifdef USE_INSTANCING
-          instancePosition = instanceMatrix * instancePosition;
-        #endif
-        gl_Position = projectionMatrix * modelViewMatrix * instancePosition;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: bowlResonanceFragmentShader,

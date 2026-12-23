@@ -82,7 +82,6 @@ const bowlFieldMaterial = new THREE.ShaderMaterial({
   fragmentShader: `
     precision highp float;
 
-
     varying vec2 vWorld;
     varying vec4 vBowlData;
     varying vec2 vDirection;
