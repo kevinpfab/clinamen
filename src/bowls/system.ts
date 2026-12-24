@@ -21,6 +21,7 @@ import { resolveCircularBoundaryContact } from "../physics/bounds";
 import { sampleBasinCurrent, type BasinCurrentSample } from "../physics/flow";
 import type { BowlBody } from "./types";
 import { BowlInstanceRenderer } from "./instances";
+import { separateBowls } from "./layout";
 import { bowlResonancePulseLifetime } from "./materials";
 import { triggerBowlResonance, updateBowlResonance } from "./resonance";
 import {
@@ -35,10 +36,11 @@ const maxBowlMomentumStrength = 1;
 
 export class BowlSystem {
   private bowlsInternal: BowlBody[] = [];
-  // While frozen (the intro, until every bowl has surfaced) bowls only spin
-  // in place: no drift, no collisions. The simulation then starts as one
-  // moment instead of bowl by bowl.
-  private frozen = false;
+  // While there is an anchor (the intro's first bowl, until every other has
+  // surfaced) the pool is frozen: bowls only spin in place, without drift or
+  // collisions. The simulation then starts as one moment instead of bowl by
+  // bowl.
+  private anchor: BowlBody | null = null;
   private bowlInstances: BowlInstanceRenderer | null = null;
   private readonly contactStates = new Map<number, BowlContactState>();
   private readonly collisionBodies: BowlCollisionBody[] = [];
@@ -54,8 +56,14 @@ export class BowlSystem {
     return this.bowlsInternal;
   }
 
-  setFrozen(frozen: boolean) {
-    this.frozen = frozen;
+  // The other bowls make room for the anchor.
+  freezeAround(anchor: BowlBody) {
+    this.anchor = anchor;
+    this.separate();
+  }
+
+  unfreeze() {
+    this.anchor = null;
   }
 
   rebuild() {
@@ -84,7 +92,7 @@ export class BowlSystem {
       bowl.mesh.rotation.x = 0;
       bowl.mesh.rotation.z = 0;
 
-      if (this.frozen) {
+      if (this.anchor) {
         bowl.mesh.rotation.y += bowl.angularVelocity * delta * 0.30;
         // A bowl let go now stays where it is, or it would shoot off later.
         if (bowl !== draggedBowl) {
@@ -141,7 +149,7 @@ export class BowlSystem {
   }
 
   resolveCollisions(now: number, draggedBowl: BowlBody | null) {
-    if (this.frozen) {
+    if (this.anchor) {
       return;
     }
 
@@ -229,10 +237,25 @@ export class BowlSystem {
     return point;
   }
 
-  keepAllInsideBounds() {
-    for (const bowl of this.bowlsInternal) {
+  // Brings the bowls into a pool that has become smaller. If none is outside,
+  // they all stay as they are, even those that touch.
+  fitToPool() {
+    const outside = this.bowlsInternal.filter(({ radius, mesh }) =>
+      Math.hypot(mesh.position.x, mesh.position.z) > getBowlCenterLimit(radius),
+    );
+    if (outside.length === 0) {
+      return;
+    }
+
+    for (const bowl of outside) {
       this.keepInsideBounds(bowl, 0);
     }
+    this.separate();
+  }
+
+  // Parts bowls that overlap, before they are seen or thrown apart.
+  separate() {
+    separateBowls(this.bowlsInternal, this.anchor);
   }
 
   keepInsideBounds(bowl: BowlBody, restitution = 0.76) {

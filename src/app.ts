@@ -89,6 +89,7 @@ function governResolution(frameMs: number) {
 function updateWorldSize() {
   const aspect = getWindowAspect();
   const poolDiameter = aspect < 1 ? 9.8 : aspect < 1.08 ? 12.8 : 14.4;
+  const shrinks = poolDiameter < world.width;
   world.width = poolDiameter;
   world.height = poolDiameter;
 
@@ -109,12 +110,17 @@ function updateWorldSize() {
   );
   room.resize(waterSurfaceRadius);
   applyResolution();
-  bowlSystem.keepAllInsideBounds();
+  if (shrinks) {
+    // The bowls move over, so a held one is let go.
+    pointerController?.cancelInteractions();
+    bowlSystem.fitToPool();
+  }
 }
 
 function rebuildBowls() {
   pointerController?.cancelInteractions();
   bowlSystem.rebuild();
+  bowlSystem.separate();
   clearWaterState();
   updateWorldSize();
 }
@@ -333,6 +339,7 @@ const skipIntro = import.meta.env.DEV &&
   new URLSearchParams(window.location.search).has("skipIntro");
 if (skipIntro) {
   document.body.classList.remove("is-intro");
+  bowlSystem.separate();
   attachControls();
 } else {
   intro = createIntroSequence({

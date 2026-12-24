@@ -1,12 +1,16 @@
-import { getBowlCenterLimit } from "../bowls/tuning";
-import type { BowlBody } from "../bowls/types";
 import { pseudoRandom } from "../core/math";
+import { getBowlCenterLimit } from "./tuning";
+import type { BowlBody } from "./types";
+
+// Pairs settle against each other in ever smaller steps. This is close enough.
+const tolerance = 0.000001;
 
 // The spawn scatter can leave overlapping pairs (its sampler falls back to an
-// unchecked center ring when the pool is crowded). Nothing moves until the
-// simulation starts, so they would surface visibly intersecting. Relax the
-// layout until every pair clears, with the hero immovable.
-export function separateBowls(bowls: BowlBody[], hero: BowlBody) {
+// unchecked center ring when the pool is crowded), and so does a pool that
+// shrinks. The simulation would throw them apart, and while it waits for the
+// intro they would be seen intersecting. Relax the layout until every pair
+// clears, with the anchor immovable.
+export function separateBowls(bowls: BowlBody[], anchor: BowlBody | null) {
   for (let iteration = 0; iteration < 120; iteration += 1) {
     let separated = true;
     for (let i = 0; i < bowls.length; i += 1) {
@@ -17,7 +21,7 @@ export function separateBowls(bowls: BowlBody[], hero: BowlBody) {
         const dx = b.mesh.position.x - a.mesh.position.x;
         const dz = b.mesh.position.z - a.mesh.position.z;
         const distance = Math.hypot(dx, dz);
-        if (distance >= gap) {
+        if (distance >= gap - tolerance) {
           continue;
         }
 
@@ -34,9 +38,9 @@ export function separateBowls(bowls: BowlBody[], hero: BowlBody) {
         }
 
         const shortfall = gap - distance;
-        if (a === hero || b === hero) {
-          const mover = a === hero ? b : a;
-          const sign = a === hero ? 1 : -1;
+        if (a === anchor || b === anchor) {
+          const mover = a === anchor ? b : a;
+          const sign = a === anchor ? 1 : -1;
           mover.mesh.position.x += normalX * shortfall * sign;
           mover.mesh.position.z += normalZ * shortfall * sign;
           clampToBasin(mover);

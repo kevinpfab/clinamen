@@ -11,7 +11,6 @@ import { castPointer } from "../input/pointer-ray";
 import { createDarkness } from "./darkness";
 import { logLerp, smootherstep } from "./easing";
 import { createHeroRim } from "./hero-rim";
-import { separateBowls } from "./layout";
 import { createTitleOverlay } from "./title-overlay";
 import type { BasinEvents, EventBus } from "../core/events";
 
@@ -89,9 +88,7 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
   hero.velocity.set(0, 0);
   // Aim relative to the bowl, which floats below the water plane.
   const targetY = titleTargetY + getBowlPlaneY(hero.radius);
-  deps.bowlSystem.setFrozen(true);
-
-  separateBowls(bowls, hero);
+  deps.bowlSystem.freezeAround(hero);
 
   const emergenceEntries: EmergenceEntry[] = [];
   let maxHeroDistance = 0.001;
@@ -349,7 +346,7 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
         updateEmergence(time - handOffAt);
         if (emergedCount >= emergenceEntries.length) {
           finished = true;
-          deps.bowlSystem.setFrozen(false);
+          deps.bowlSystem.unfreeze();
         }
       }
     },
@@ -369,7 +366,7 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
       for (const entry of emergenceEntries) {
         entry.bowl.emergence = 1;
       }
-      deps.bowlSystem.setFrozen(false);
+      deps.bowlSystem.unfreeze();
     },
   };
 }
