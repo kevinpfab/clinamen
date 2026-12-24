@@ -86,6 +86,10 @@ export class BowlSystem {
 
       if (this.frozen) {
         bowl.mesh.rotation.y += bowl.angularVelocity * delta * 0.30;
+        // A bowl let go now stays where it is, or it would shoot off later.
+        if (bowl !== draggedBowl) {
+          bowl.velocity.set(0, 0);
+        }
         continue;
       }
 
