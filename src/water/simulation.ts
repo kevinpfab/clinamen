@@ -17,11 +17,11 @@ import {
 import { waterUniforms } from "./uniforms";
 import { WaterImpulseQueue } from "./impulses";
 
-// A GPGPU height-field simulation rendered to ping-pong float targets. Bowl
-// drags, collisions, and flow jets push impulses in; the wave state reads the
-// resulting height/velocity/energy texture each frame.
-let readTarget = createFieldTarget("Basin water simulation A", THREE.RGBAFormat);
-let writeTarget = createFieldTarget("Basin water simulation B", THREE.RGBAFormat);
+// The water as a height field, stepped on the GPU in ping-pong float targets of
+// (height, velocity). Ripples push it in one place and it carries them on from
+// there; the wave state reads the height each frame.
+let readTarget = createFieldTarget("Basin water simulation A", THREE.RGFormat);
+let writeTarget = createFieldTarget("Basin water simulation B", THREE.RGFormat);
 waterUniforms.uHeightMap.value = readTarget.texture;
 
 const pendingImpulses = new WaterImpulseQueue(maxWaterImpulses);
@@ -77,10 +77,9 @@ const waterSimulationMaterial = new THREE.ShaderMaterial({
         return;
       }
 
-      vec4 state = texture2D(uState, vUv);
+      vec2 state = texture2D(uState, vUv).rg;
       float height = state.r;
       float velocity = state.g;
-      float energy = state.b;
 
       float leftHeight = sampledHeight(vUv + vec2(-TEXEL, 0.0), height);
       float rightHeight = sampledHeight(vUv + vec2(TEXEL, 0.0), height);
@@ -93,132 +92,50 @@ const waterSimulationMaterial = new THREE.ShaderMaterial({
       float cardinal = leftHeight + rightHeight + downHeight + upHeight;
       float diagonal = downLeftHeight + downRightHeight + upLeftHeight + upRightHeight;
       float laplacian = cardinal * 0.8 + diagonal * 0.2 - height * 4.0;
-      float gradientEnergy = abs(leftHeight - rightHeight) + abs(downHeight - upHeight);
 
       velocity += laplacian * uWaveKick;
-      velocity -= height * 0.018;
-      velocity *= 0.982;
-      height += velocity * 0.34;
-      height *= 0.998;
-      energy += abs(laplacian) * 0.092 + gradientEnergy * 0.034 + abs(velocity) * 0.018;
-      energy *= 0.956;
-
-      float wall = basinWall(p);
       for (int i = 0; i < ${maxWaterImpulses}; i++) {
         if (i >= uImpulseCount) {
           break;
         }
 
         vec4 impulse = uImpulseData[i];
-        float radius = max(impulse.z, 0.001);
-        vec2 scaledOffset = (p - impulse.xy) / radius;
-        float distanceSquared = dot(scaledOffset, scaledOffset);
-        // Every term has decayed below 1e-5 by three radii. Jets pulse some
-        // forty impulses into a single step, so skipping the far ones keeps
-        // that step from costing more than its neighbors.
-        if (distanceSquared > 9.0) {
+        vec2 offset = (p - impulse.xy) / impulse.z;
+        float q = dot(offset, offset);
+        if (q > 12.0) {
           continue;
         }
-        float distance = sqrt(distanceSquared);
-        float shoulderScaled = (distance - 0.76) / 0.42;
-        float troughScaled = (distance - 1.34) / 0.48;
-        float core = exp(-distanceSquared * 2.35);
-        float shoulder = exp(-(shoulderScaled * shoulderScaled));
-        float outerTrough = exp(-(troughScaled * troughScaled));
-        float displacement = core * 0.78 - outerTrough * 0.34;
-        float pressure = core * 1.10 + shoulder * 0.46 - outerTrough * 0.22;
-        height += displacement * impulse.w * 0.30;
-        velocity += pressure * impulse.w * 0.62;
-        energy += (core * 0.36 + shoulder * 0.22 + outerTrough * 0.12) * abs(impulse.w);
+        // Sums to zero, so a push moves water without adding any.
+        velocity += impulse.w * (1.0 - q) * exp(-q);
       }
+      velocity *= 0.96;
+      height += velocity;
+      height *= 0.998;
 
       // The wall band absorbs incident waves; reflectance dials the
       // absorption back so part of each wavefront rebounds off the rim and
-      // interferes with later rings instead of dying at the edge.
-      velocity -= height * wall * mix(0.080, 0.028, uWallReflectance);
+      // crosses later rings instead of dying at the edge.
+      float wall = basinWall(p);
+      velocity -= height * wall * mix(0.0272, 0.0095, uWallReflectance);
       velocity *= mix(1.0, mix(0.70, 0.995, uWallReflectance), wall);
       height *= mix(1.0, mix(0.82, 0.998, uWallReflectance), wall);
-      energy *= mix(1.0, mix(0.58, 0.92, uWallReflectance), wall);
 
       height *= mask;
       velocity *= mask;
-      energy *= mask;
 
-      gl_FragColor = vec4(
-        clamp(height, -2.0, 2.0),
-        clamp(velocity, -2.0, 2.0),
-        clamp(energy, 0.0, 2.0),
-        1.0
-      );
+      gl_FragColor = vec4(height, velocity, 0.0, 1.0);
     }
   `,
 });
 
+// Pushes the water up by strength per step within about this radius, and down by
+// as much in all in the ring around it.
 export function queueWaterImpulse(x: number, z: number, radius: number, strength: number) {
-  if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(radius) || !Number.isFinite(strength)) {
+  // One bad number would spread over the whole pool and never leave it.
+  if (![x, z, radius, strength].every(Number.isFinite)) {
     return;
   }
-
-  const clampedRadius = THREE.MathUtils.clamp(radius, 0.045, 2.2);
-  const clampedStrength = THREE.MathUtils.clamp(strength, -0.42, 0.42);
-  if (Math.abs(clampedStrength) < 0.001) {
-    return;
-  }
-
-  pendingImpulses.enqueue(x, z, clampedRadius, clampedStrength);
-}
-
-export function queueDirectionalWaterImpulse(
-  x: number,
-  z: number,
-  directionX: number,
-  directionZ: number,
-  radius: number,
-  strength: number,
-) {
-  const directionLength = Math.hypot(directionX, directionZ);
-  if (directionLength < 0.0001) {
-    queueWaterImpulse(x, z, radius, strength);
-    return;
-  }
-
-  const flowDirectionX = directionX / directionLength;
-  const flowDirectionZ = directionZ / directionLength;
-  const tangentX = -flowDirectionZ;
-  const tangentZ = flowDirectionX;
-  const leadingRadius = radius * 0.72;
-  const shoulderRadius = radius * 0.56;
-  const shoulderOffset = radius * 0.68;
-  queueWaterImpulse(
-    x + flowDirectionX * radius * 0.48,
-    z + flowDirectionZ * radius * 0.48,
-    leadingRadius,
-    strength * 0.72,
-  );
-  queueWaterImpulse(
-    x - flowDirectionX * radius * 0.42,
-    z - flowDirectionZ * radius * 0.42,
-    radius * 0.92,
-    -strength * 0.44,
-  );
-  queueWaterImpulse(
-    x + tangentX * shoulderOffset,
-    z + tangentZ * shoulderOffset,
-    shoulderRadius,
-    strength * 0.18,
-  );
-  queueWaterImpulse(
-    x - tangentX * shoulderOffset,
-    z - tangentZ * shoulderOffset,
-    shoulderRadius,
-    strength * 0.18,
-  );
-  queueWaterImpulse(
-    x - flowDirectionX * radius * 1.20,
-    z - flowDirectionZ * radius * 1.20,
-    radius * 1.34,
-    -strength * 0.16,
-  );
+  pendingImpulses.enqueue(x, z, radius, strength);
 }
 
 export function clearWaterSimulation() {
@@ -235,15 +152,12 @@ export function clearWaterSimulation() {
 export function updateWaterSimulation() {
   waterSimulationUniforms.uImpulseCount.value = pendingImpulses.count;
 
-  // Derive the integration constant from the wave speed in world units so
-  // ring propagation matches the analytic ripple layers on every device.
-  // courant2 = (c * dt / dx)^2; the shader applies uWaveKick to velocity and
-  // 0.34 to height, so fold the 0.34 back out. The clamp keeps the scheme
-  // inside the 9-point stencil stability limit (~0.625 for 0.8/0.2 weights)
-  // with margin.
+  // How far a wave gets in one step, in texels. The 9-point sum in the shader is
+  // 1.2 times the Laplacian, and steps stay stable up to a reach of 0.86; the
+  // finest grid on the smallest pool comes to 0.66.
   const texelWorldSize = waterUniforms.uSimWorld.value.z / waterFieldSize;
-  const courant2 = Math.min(((waterWaveSpeed * waterSimulationStep) / texelWorldSize) ** 2, 0.5);
-  waterSimulationUniforms.uWaveKick.value = courant2 / 0.34;
+  const reach = (waterWaveSpeed * waterSimulationStep) / texelWorldSize;
+  waterSimulationUniforms.uWaveKick.value = (reach * reach) / 1.2;
   waterSimulationUniforms.uWallReflectance.value = THREE.MathUtils.clamp(
     debugSettings.wallReflectance,
     0,

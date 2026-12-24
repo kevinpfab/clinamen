@@ -285,7 +285,6 @@ export class BowlSystem {
     }
 
     this.addMomentum(bowl, contact.impactStrength * 2.6);
-    const inwardDirection = new THREE.Vector2(-contact.normalX, -contact.normalZ);
     this.bus.emit("ripple", {
       x: contact.normalX * getWaterSurfaceRadius(),
       z: contact.normalZ * getWaterSurfaceRadius(),
@@ -294,7 +293,6 @@ export class BowlSystem {
         0.18,
         0.42,
       ),
-      direction: inwardDirection,
     });
     if (this.canPlayImpactTone(contact.impactMomentum)) {
       const normal = new THREE.Vector2(contact.normalX, contact.normalZ);
@@ -430,7 +428,6 @@ export class BowlSystem {
       x: event.contactX,
       z: event.contactZ,
       strength: event.strength,
-      direction: contactNormal,
     });
 
     if (this.canPlayImpactTone(event.impactMomentum)) {

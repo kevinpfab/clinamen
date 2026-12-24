@@ -1,5 +1,3 @@
-import type * as THREE from "three";
-
 // Cross-system signals. A collision is detected by the bowl system but its
 // consequences live elsewhere — a ripple in the water, a tone in the audio
 // engine. The bus lets the bowl system announce the event without importing
@@ -9,7 +7,6 @@ export type BasinEvents = {
     x: number;
     z: number;
     strength: number;
-    direction: THREE.Vector2;
   };
   tone: {
     sizeRatio: number;

@@ -20,7 +20,7 @@ import { createFlowShapeControl } from "./ui/flow-shape-control";
 import { createIntroSequence, type IntroSequence } from "./intro/intro";
 import { createLighting } from "./core/lighting";
 import { createRoom } from "./room/room";
-import { addCollisionRipple, updateRipples } from "./water/ripples";
+import { addRipple } from "./water/ripples";
 import { disposeWaveState, updateWaveState } from "./water/wave-state";
 import { disposeNoiseTexture } from "./water/noise-texture";
 import { BasinAudio } from "./audio/basin-audio";
@@ -197,8 +197,6 @@ function animate(now: DOMHighResTimeStamp) {
   diagnostics?.mark("bowls");
   bowlSystem.resolveCollisions(elapsed, heldBowl);
   diagnostics?.mark("collisions");
-  updateRipples(delta);
-  diagnostics?.mark("ripples");
   bowlSystem.updateResonance(delta);
   diagnostics?.mark("resonance");
   intro?.update(delta);
@@ -316,8 +314,8 @@ function handlePageHide(event: PageTransitionEvent) {
   }
 }
 
-const offRipple = bus.on("ripple", ({ x, z, strength, direction }) => {
-  addCollisionRipple(x, z, strength, direction);
+const offRipple = bus.on("ripple", ({ x, z, strength }) => {
+  addRipple(x, z, strength);
 });
 const offTone = bus.on("tone", ({ sizeRatio, strength, sustain }) => {
   audioEngine?.play(sizeRatio, strength, sustain);
@@ -389,7 +387,7 @@ if (import.meta.env.DEV) {
       playTestTone: async () => {
         await startAudio();
         audioEngine?.play(0.58, 0.72);
-        addCollisionRipple(0, 0, 0.38);
+        addRipple(0, 0, 0.38);
       },
     });
   });

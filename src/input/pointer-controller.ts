@@ -13,10 +13,7 @@ import { DragMotion } from "./drag-motion";
 import { moveCamera } from "./orbit";
 import type { CameraOrbitDragState, DragState } from "./types";
 import { castPointer } from "./pointer-ray";
-import {
-  emitDragReleaseRipple,
-  updateDragWaterInteraction,
-} from "../water/ripples";
+import { addDragRipple, updateDragRipples } from "../water/ripples";
 
 type PointerControllerDeps = {
   bowlSystem: BowlSystem;
@@ -48,13 +45,12 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
   }
 
   function moveDraggedBowl(state: DragState, point: THREE.Vector2, time: number) {
-    const previous = new THREE.Vector2(state.bowl.mesh.position.x, state.bowl.mesh.position.z);
     const target = deps.bowlSystem.clampPointToBounds(state.bowl, point.add(state.offset));
     state.bowl.mesh.position.x = target.x;
     state.bowl.mesh.position.z = target.y;
     state.motion.moveTo(target, time);
     state.bowl.velocity.copy(state.motion.getVelocity(time));
-    updateDragWaterInteraction(state, previous, target, time);
+    updateDragRipples(state, time);
   }
 
   function releasePointer(pointerId: number) {
@@ -265,7 +261,7 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     dragState.motion.moveTo(releaseTarget, releaseTime);
     releasedBowl.velocity.copy(dragState.motion.getVelocity(releaseTime));
     deps.bowlSystem.addMomentum(releasedBowl, releasedBowl.velocity.length() * 4.2);
-    emitDragReleaseRipple(dragState, releaseTime);
+    addDragRipple(dragState);
     releasedBowl.angularVelocity += THREE.MathUtils.clamp(
       releasedBowl.velocity.length() * 0.18,
       0,

@@ -124,7 +124,6 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
   let lastStrikeAt: number | null = null;
   let struckAt: number | null = null;
   let strikeAzimuth = 0;
-  let strikeDirection = new THREE.Vector2(1, 0);
   let summonsEmitted = false;
   let emergedCount = reducedMotion ? emergenceEntries.length : 0;
   let handedOff = false;
@@ -158,7 +157,6 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
       x: hero.mesh.position.x,
       z: hero.mesh.position.z,
       strength: strikeRippleStrengths[ring],
-      direction,
     });
     void deps.startAudio()
       .then(() => {
@@ -181,7 +179,6 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
     // Third chime: the ritual is complete and the reveal begins.
     struckAt = time;
     strikeAzimuth = titleAzimuth;
-    strikeDirection = direction;
     overlay.fadeOut();
   }
 
@@ -253,12 +250,10 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
       // Its rim sends out a ring as it breaks the surface.
       if (!entry.rippled && getSurfaced(entry.bowl) > 0) {
         entry.rippled = true;
-        const outward = new THREE.Vector2(entry.bowl.mesh.position.x, entry.bowl.mesh.position.z);
         deps.bus.emit("ripple", {
           x: entry.bowl.mesh.position.x,
           z: entry.bowl.mesh.position.z,
           strength: 0.06 + entry.bowl.radius * 0.09,
-          direction: outward.lengthSq() > 0.0001 ? outward.normalize() : new THREE.Vector2(1, 0),
         });
       }
       if (entry.bowl.emergence >= 1) {
@@ -306,7 +301,6 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
           x: hero.mesh.position.x,
           z: hero.mesh.position.z,
           strength: 0.3,
-          direction: strikeDirection,
         });
       }
 

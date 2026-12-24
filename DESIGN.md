@@ -4,7 +4,7 @@
 
 - Full-viewport Three.js scene: a round tiled pool in a white plaster hall in late afternoon. Low sun comes through tall windows on the left and falls across the oak floor, the water, and the bowls.
 - The hall, floor, and water are ray-traced in shaders from one shared description of the room, so light, shadows, and reflections agree. The water is physically based: it reflects the hall, refracts the tiles, absorbs color with depth, and casts caustics.
-- Bowls are instanced glazed porcelain, lit by the same sun and mirrored in the water. A GPU height field carries ripples, wakes, and the wall jets.
+- Bowls are instanced glazed porcelain, lit by the same sun and mirrored in the water. Every ripple is a push into one simulated height field; the wall jets are added from a formula.
 - A title sequence opens on one lit bowl in darkness. Three touches bring up the light, pull the camera back, and surface the other bowls.
 - Default production density is 100 bowls, with public controls for 10, 50, and 100 bowls plus current pattern selection.
 - Interaction includes camera orbit and zoom by pointer, touch, and keyboard, bowl dragging, and velocity-aware release wakes.

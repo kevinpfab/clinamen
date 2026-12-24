@@ -6,11 +6,11 @@ import {
   fieldVertexShader,
   renderFieldPass,
 } from "./field-pass";
-import { interactionFieldShader, interactionFieldUniforms } from "./interaction-field";
+import { jetFieldShader, jetFieldUniforms } from "./jet-field";
 import { waterUniforms } from "./uniforms";
 
 // The last two steps from water to light, at field resolution:
-//   surface = (height, energy), the simulation, ripples, and jets summed
+//   surface = (height, energy), the simulation and the jets summed
 //   derived = (slopeX, slopeZ, focus), what the water shader reads
 // Doing this per texel once is far cheaper than rebuilding it per pixel.
 const surfaceTarget = createFieldTarget("Basin water surface", THREE.RGFormat);
@@ -19,7 +19,7 @@ waterUniforms.uWaveDerivedMap.value = derivedTarget.texture;
 
 const surfaceMaterial = new THREE.ShaderMaterial({
   uniforms: {
-    ...interactionFieldUniforms,
+    ...jetFieldUniforms,
     uHeightMap: waterUniforms.uHeightMap,
     uSimWorld: waterUniforms.uSimWorld,
     uPoolData: waterUniforms.uPoolData,
@@ -34,7 +34,7 @@ const surfaceMaterial = new THREE.ShaderMaterial({
     varying vec2 vUv;
 
     ${basinMaskShader}
-    ${interactionFieldShader}
+    ${jetFieldShader}
 
     void main() {
       vec2 p = uSimWorld.xy + vUv * uSimWorld.zw;
@@ -44,15 +44,10 @@ const surfaceMaterial = new THREE.ShaderMaterial({
         return;
       }
 
-      vec4 sim = texture2D(uHeightMap, vUv) * mask;
-      vec2 interaction = interactionField(p) * mask;
-      float height = sim.r * 0.360
-        + sim.b * 0.007
-        + interaction.r * 0.150
-        + interaction.g * 0.004;
-      float energy = sim.b * 0.78
-        + abs(sim.r) * 0.90
-        + interaction.g;
+      float ripples = texture2D(uHeightMap, vUv).r * mask;
+      vec2 jets = jetField(p) * mask;
+      float height = ripples * 0.360 + jets.r * 0.150 + jets.g * 0.004;
+      float energy = abs(ripples) * 12.0 + jets.g;
       gl_FragColor = vec4(height, energy, 0.0, 1.0);
     }
   `,
