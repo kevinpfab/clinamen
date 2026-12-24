@@ -82,9 +82,6 @@ export const maxDragWorldSpeed = 3.4;
 export const mirrorLayer = 1;
 export const bowlImpactCooldown = 0.18;
 
-// --- Flow jets ---
-export const flowJetPulseInterval = 0.105;
-
 // --- Pool framing ---
 export const waterSurfacePadding = 1.4;
 export const circularPoolSegments = 192;

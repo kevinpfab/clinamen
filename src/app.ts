@@ -15,11 +15,7 @@ import {
   disposeWaterSimulation,
   updateWaterSimulation,
 } from "./water/simulation";
-import {
-  emitFlowJetImpulses,
-  resetFlowJetTiming,
-  updateFlowJetState,
-} from "./water/flow-jets";
+import { updateFlowJetState } from "./water/flow-jets";
 import { createFlowShapeControl } from "./ui/flow-shape-control";
 import { createIntroSequence, type IntroSequence } from "./intro/intro";
 import { createLighting } from "./core/lighting";
@@ -130,7 +126,6 @@ function setFlowShape(nextShape: FlowShape) {
   }
 
   simulationSettings.flowShape = nextShape;
-  resetFlowJetTiming();
   updateFlowJetState();
   clearWaterState();
 }
@@ -211,8 +206,6 @@ function animate(now: DOMHighResTimeStamp) {
   bowlSystem.updateInstances();
   diagnostics?.mark("instances");
   diagnostics?.beginGpuWork();
-  emitFlowJetImpulses(elapsed);
-  diagnostics?.mark("flowImpulses");
   stepWaterSimulation(delta);
   diagnostics?.mark("waterSim");
   updateWaveState();

@@ -25,8 +25,8 @@ together and runs each frame in this order:
 
 1. The bowls drift, collide, and ring; collisions send out ripples and tones.
 2. The intro, while it lasts, and the keyboard move the camera.
-3. The bowls and the wall jets are written into the water's height field, which
-   then advances in fixed steps.
+3. The water's height field advances in fixed steps, and the wall jets are added
+   to it.
 4. The room takes in the new water and bowls: shadows and the mirror image.
 5. The scene is drawn.
 
