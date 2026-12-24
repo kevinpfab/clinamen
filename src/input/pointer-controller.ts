@@ -3,18 +3,13 @@ import {
   cameraOrbitDragSensitivity,
   cameraOrbitPitchSensitivity,
   cameraZoomSensitivity,
-  dragFastVelocityBlend,
-  dragSlowVelocityBlend,
-  dragStoppedVelocityRetention,
-  dragVelocitySampleWindow,
-  maxDragWorldSpeed,
-  velocityWorldScale,
 } from "../config";
 import { renderer } from "../core/stage";
 import { cameraOrbit } from "../core/camera-controls";
 import { getPointAtHeight } from "../core/math";
 import type { BowlSystem } from "../bowls/system";
 import type { BowlBody } from "../bowls/types";
+import { DragMotion } from "./drag-motion";
 import { moveCamera } from "./orbit";
 import type { CameraOrbitDragState, DragState } from "./types";
 import { castPointer } from "./pointer-ray";
@@ -28,6 +23,7 @@ type PointerControllerDeps = {
 };
 
 export type PointerController = {
+  update: () => void;
   getDraggedBowl: () => BowlBody | null;
   cancelInteractions: () => void;
   dispose: () => void;
@@ -51,74 +47,13 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     });
   }
 
-  function pushDragSample(state: DragState, point: THREE.Vector2, time: number) {
-    state.samples.push({
-      point: point.clone(),
-      time,
-    });
-
-    const cutoff = time - Math.max(0.16, dragVelocitySampleWindow * 2);
-    while (state.samples.length > 2 && state.samples[0].time < cutoff) {
-      state.samples.shift();
-    }
-
-    updateDragReleaseVelocity(state);
-  }
-
-  function getRecentDragVelocity(state: DragState) {
-    const last = state.samples[state.samples.length - 1];
-    let first = state.samples[state.samples.length - 2];
-
-    if (!first || !last) {
-      return new THREE.Vector2(0, 0);
-    }
-
-    for (let i = state.samples.length - 2; i >= 0; i -= 1) {
-      const sample = state.samples[i];
-      if (last.time - sample.time > dragVelocitySampleWindow) {
-        break;
-      }
-      first = sample;
-    }
-
-    if (first === last) {
-      return new THREE.Vector2(0, 0);
-    }
-
-    const duration = Math.max(0.008, last.time - first.time);
-    const worldVelocity = last.point.clone().sub(first.point).divideScalar(duration);
-
-    if (worldVelocity.length() > maxDragWorldSpeed) {
-      worldVelocity.setLength(maxDragWorldSpeed);
-    }
-
-    return worldVelocity.divideScalar(velocityWorldScale);
-  }
-
-  function updateDragReleaseVelocity(state: DragState) {
-    const recentVelocity = getRecentDragVelocity(state);
-    const recentSpeed = recentVelocity.length();
-    const last = state.samples[state.samples.length - 1];
-    const previous = state.samples[state.samples.length - 2];
-
-    if (recentSpeed <= 0.0001) {
-      const stationaryDuration = last && previous ? Math.max(0, last.time - previous.time) : 0;
-      state.releaseVelocity.multiplyScalar(Math.pow(dragStoppedVelocityRetention, stationaryDuration));
-      return;
-    }
-
-    const currentSpeed = state.releaseVelocity.length();
-    const blend = recentSpeed >= currentSpeed ? dragFastVelocityBlend : dragSlowVelocityBlend;
-    state.releaseVelocity.lerp(recentVelocity, blend);
-  }
-
   function moveDraggedBowl(state: DragState, point: THREE.Vector2, time: number) {
     const previous = new THREE.Vector2(state.bowl.mesh.position.x, state.bowl.mesh.position.z);
     const target = deps.bowlSystem.clampPointToBounds(state.bowl, point.add(state.offset));
     state.bowl.mesh.position.x = target.x;
     state.bowl.mesh.position.z = target.y;
-    pushDragSample(state, target, time);
-    state.bowl.velocity.copy(state.releaseVelocity);
+    state.motion.moveTo(target, time);
+    state.bowl.velocity.copy(state.motion.getVelocity(time));
     updateDragWaterInteraction(state, previous, target, time);
   }
 
@@ -181,10 +116,10 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
       return;
     }
     // Count the time since the last move, or a bowl held still would shoot off.
-    const { bowl, releaseVelocity } = dragState;
-    const restingPoint = new THREE.Vector2(bowl.mesh.position.x, bowl.mesh.position.z);
-    pushDragSample(dragState, restingPoint, performance.now() / 1000);
-    bowl.velocity.copy(releaseVelocity);
+    const { bowl, motion } = dragState;
+    const time = performance.now() / 1000;
+    motion.moveTo(new THREE.Vector2(bowl.mesh.position.x, bowl.mesh.position.z), time);
+    bowl.velocity.copy(motion.getVelocity(time));
     releasePointer(dragState.pointerId);
     dragState = null;
   }
@@ -279,14 +214,12 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
       bowl,
       pointerId: event.pointerId,
       grabHeight: height,
-      offset: bowlPoint.sub(point),
+      offset: bowlPoint.clone().sub(point),
       lastRippleAt: time,
-      lastRipplePoint: new THREE.Vector2(bowl.mesh.position.x, bowl.mesh.position.z),
-      releaseVelocity: new THREE.Vector2(0, 0),
-      samples: [],
+      lastRipplePoint: bowlPoint,
+      motion: new DragMotion(bowlPoint, time),
     };
     bowl.velocity.set(0, 0);
-    pushDragSample(dragState, new THREE.Vector2(bowl.mesh.position.x, bowl.mesh.position.z), time);
     renderer.domElement.classList.add("is-dragging");
   }
 
@@ -329,8 +262,8 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
 
     releasedBowl.mesh.position.x = releaseTarget.x;
     releasedBowl.mesh.position.z = releaseTarget.y;
-    pushDragSample(dragState, releaseTarget, releaseTime);
-    releasedBowl.velocity.copy(dragState.releaseVelocity);
+    dragState.motion.moveTo(releaseTarget, releaseTime);
+    releasedBowl.velocity.copy(dragState.motion.getVelocity(releaseTime));
     deps.bowlSystem.addMomentum(releasedBowl, releasedBowl.velocity.length() * 4.2);
     emitDragReleaseRipple(dragState, releaseTime);
     releasedBowl.angularVelocity += THREE.MathUtils.clamp(
@@ -398,6 +331,10 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
   addDomListener("wheel", handleWheel, { passive: false });
 
   return {
+    // A bowl held still comes to rest between pointer events.
+    update() {
+      dragState?.bowl.velocity.copy(dragState.motion.getVelocity(performance.now() / 1000));
+    },
     getDraggedBowl: () => dragState?.bowl ?? null,
     cancelInteractions,
     dispose() {

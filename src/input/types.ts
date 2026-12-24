@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { BowlBody } from "../bowls/types";
+import type { DragMotion } from "./drag-motion";
 
 export type DragState = {
   bowl: BowlBody;
@@ -10,11 +11,7 @@ export type DragState = {
   offset: THREE.Vector2;
   lastRippleAt: number;
   lastRipplePoint: THREE.Vector2;
-  releaseVelocity: THREE.Vector2;
-  samples: Array<{
-    point: THREE.Vector2;
-    time: number;
-  }>;
+  motion: DragMotion;
 };
 
 export type CameraOrbitState = {

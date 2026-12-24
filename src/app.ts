@@ -186,6 +186,7 @@ function animate(now: DOMHighResTimeStamp) {
   const delta = Math.min(tick(), 0.04);
   waterUniforms.uTime.value = elapsed;
 
+  pointerController?.update();
   const heldBowl = pointerController?.getDraggedBowl() ?? null;
   bowlSystem.update(delta, elapsed, heldBowl);
   diagnostics?.mark("bowls");
