@@ -345,8 +345,12 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
       // emergence wave begin, and only once the last bowl has surfaced does
       // the simulation start.
       if (handedOff) {
-        updateEmergence(time - handOffAt);
-        if (emergedCount >= emergenceEntries.length) {
+        // Choosing another number of bowls replaces those still on their way.
+        const replaced = deps.bowlSystem.bowls !== bowls;
+        if (!replaced) {
+          updateEmergence(time - handOffAt);
+        }
+        if (replaced || emergedCount >= emergenceEntries.length) {
           finished = true;
           deps.bowlSystem.unfreeze();
         }
