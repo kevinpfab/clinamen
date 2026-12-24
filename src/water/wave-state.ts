@@ -10,7 +10,7 @@ import { interactionFieldShader, interactionFieldUniforms } from "./interaction-
 import { waterUniforms } from "./uniforms";
 
 // The last two steps from water to light, at field resolution:
-//   surface = (height, energy), the simulation, ripples, jets, and bowls summed
+//   surface = (height, energy), the simulation, ripples, and jets summed
 //   derived = (slopeX, slopeZ, focus), what the water shader reads
 // Doing this per texel once is far cheaper than rebuilding it per pixel.
 const surfaceTarget = createFieldTarget("Basin water surface", THREE.RGFormat);
@@ -21,7 +21,6 @@ const surfaceMaterial = new THREE.ShaderMaterial({
   uniforms: {
     ...interactionFieldUniforms,
     uHeightMap: waterUniforms.uHeightMap,
-    uBowlFieldMap: waterUniforms.uBowlFieldMap,
     uSimWorld: waterUniforms.uSimWorld,
     uPoolData: waterUniforms.uPoolData,
   },
@@ -30,7 +29,6 @@ const surfaceMaterial = new THREE.ShaderMaterial({
     precision highp float;
 
     uniform sampler2D uHeightMap;
-    uniform sampler2D uBowlFieldMap;
     uniform vec4 uSimWorld;
 
     varying vec2 vUv;
@@ -48,16 +46,13 @@ const surfaceMaterial = new THREE.ShaderMaterial({
 
       vec4 sim = texture2D(uHeightMap, vUv) * mask;
       vec2 interaction = interactionField(p) * mask;
-      vec2 bowl = texture2D(uBowlFieldMap, vUv).rg;
       float height = sim.r * 0.360
         + sim.b * 0.007
         + interaction.r * 0.150
-        + interaction.g * 0.004
-        + bowl.r * 0.056;
+        + interaction.g * 0.004;
       float energy = sim.b * 0.78
         + abs(sim.r) * 0.90
-        + interaction.g
-        + bowl.g * 0.72;
+        + interaction.g;
       gl_FragColor = vec4(height, energy, 0.0, 1.0);
     }
   `,

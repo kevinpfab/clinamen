@@ -85,7 +85,6 @@ export function createFpsCounter(): FpsCounter {
   const dprMetric = createMetricRow("DPR");
   const canvasMetric = createMetricRow("Canvas");
   const renderMetric = createMetricRow("Render");
-  const bowlFieldMetric = createMetricRow("Bowl field");
   const waterSimMetric = createMetricRow("Water sim");
   const collisionMetric = createMetricRow("Collisions");
   const gpuMetric = createMetricRow("GPU");
@@ -96,7 +95,6 @@ export function createFpsCounter(): FpsCounter {
     dprMetric.row,
     canvasMetric.row,
     renderMetric.row,
-    bowlFieldMetric.row,
     waterSimMetric.row,
     collisionMetric.row,
     gpuMetric.row,
@@ -132,7 +130,6 @@ export function createFpsCounter(): FpsCounter {
         dprMetric.valueElement.textContent = diagnostics.dpr.toFixed(2);
         canvasMetric.valueElement.textContent = `${diagnostics.canvas.width} x ${diagnostics.canvas.height}`;
         renderMetric.valueElement.textContent = `${formatTiming(diagnostics.steps.render ?? 0)}ms`;
-        bowlFieldMetric.valueElement.textContent = `${formatTiming(diagnostics.steps.bowlField ?? 0)}ms`;
         waterSimMetric.valueElement.textContent = `${formatTiming(diagnostics.steps.waterSim ?? 0)}ms`;
         collisionMetric.valueElement.textContent = `${formatTiming(diagnostics.steps.collisions ?? 0)}ms`;
         gpuMetric.valueElement.textContent = formatGpuTiming(diagnostics.gpu);

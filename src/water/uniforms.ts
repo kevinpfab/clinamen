@@ -12,7 +12,6 @@ export const waterUniforms: WaterUniforms = {
   // windows would still show behind the title.
   uSceneDim: { value: 1 },
   uHeightMap: { value: null },
-  uBowlFieldMap: { value: null },
   uWaveDerivedMap: { value: null },
   uNoiseMap: { value: null },
   uSimWorld: { value: new THREE.Vector4(-world.width / 2, -world.height / 2, world.width, world.height) },

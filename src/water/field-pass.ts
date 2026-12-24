@@ -40,16 +40,11 @@ const camera = new THREE.Camera();
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
 quad.frustumCulled = false;
 
-// The renderer clears the target to black before it draws.
-export function renderToField(mesh: THREE.Mesh, target: THREE.WebGLRenderTarget) {
-  renderer.setRenderTarget(target);
-  renderer.render(mesh, camera);
-  renderer.setRenderTarget(null);
-}
-
 export function renderFieldPass(material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget) {
   quad.material = material;
-  renderToField(quad, target);
+  renderer.setRenderTarget(target);
+  renderer.render(quad, camera);
+  renderer.setRenderTarget(null);
 }
 
 export function disposeFieldPass() {

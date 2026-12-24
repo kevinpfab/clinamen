@@ -14,7 +14,6 @@ export type WaterUniforms = {
   uTime: { value: number };
   uSceneDim: { value: number };
   uHeightMap: { value: THREE.Texture | null };
-  uBowlFieldMap: { value: THREE.Texture | null };
   uWaveDerivedMap: { value: THREE.Texture | null };
   uNoiseMap: { value: THREE.Texture | null };
   // The square of water the fields cover: corner x, z, then width, depth.

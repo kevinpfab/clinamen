@@ -25,7 +25,6 @@ import { createIntroSequence, type IntroSequence } from "./intro/intro";
 import { createLighting } from "./core/lighting";
 import { createRoom } from "./room/room";
 import { addCollisionRipple, updateRipples } from "./water/ripples";
-import { disposeBowlField, updateBowlField } from "./water/bowl-field";
 import { disposeWaveState, updateWaveState } from "./water/wave-state";
 import { disposeNoiseTexture } from "./water/noise-texture";
 import { BasinAudio } from "./audio/basin-audio";
@@ -212,8 +211,6 @@ function animate(now: DOMHighResTimeStamp) {
   bowlSystem.updateInstances();
   diagnostics?.mark("instances");
   diagnostics?.beginGpuWork();
-  updateBowlField(bowlSystem.bowls);
-  diagnostics?.mark("bowlField");
   emitFlowJetImpulses(elapsed);
   diagnostics?.mark("flowImpulses");
   stepWaterSimulation(delta);
@@ -305,7 +302,6 @@ function disposeApp() {
   bowlSystem.dispose();
   room.dispose();
   lighting.dispose();
-  disposeBowlField();
   disposeWaveState();
   disposeWaterSimulation();
   disposeNoiseTexture();
