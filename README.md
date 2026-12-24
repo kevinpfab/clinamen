@@ -46,3 +46,39 @@ together and runs each frame in this order:
 - **Title sequence**: `src/intro/`.
 
 [DESIGN.md](DESIGN.md) records what the piece should be and what was decided.
+
+## Releases
+
+A version is a tag. Pushing one makes
+[the release workflow](.github/workflows/release.yml) check, build, and publish
+that commit:
+
+    git tag v0.2.0
+    git push origin v0.2.0
+
+- Tags look like `vMAJOR.MINOR.PATCH`. The version in `package.json` is not used.
+- The release holds `clinamen.tar.gz`, which is `dist/` plus a `build-info.json`
+  naming the version and commit, and its SHA-256. The release notes list what the
+  website needs.
+- A run that fails before publishing can be run again. A published version never
+  changes: fix the problem and use a new tag.
+- Once, in the repository settings: turn on release immutability, under
+  General → Releases.
+
+## On the website
+
+The kevinpfabdotcom repository serves the piece at
+<https://kevinpfab.com/clinamen/>. To deploy a version, put its tag, archive URL,
+SHA-256, and commit in that repository's manifest; to go back, put the old ones
+back. Its build should then:
+
+1. Download the archive and stop if the SHA-256 differs. Never take "latest", and
+   never fall back to an older copy.
+2. Unpack it into the gitignored `public/clinamen/`, replacing what was there, and
+   check `build-info.json` against the manifest.
+
+The host needs to:
+
+- Redirect `/clinamen` to `/clinamen/`, or the relative asset paths break.
+- Allow the inline script in `index.html` if it sends a strict content security
+  policy. Without it, a failed download leaves a black page instead of a message.
