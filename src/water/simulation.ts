@@ -108,7 +108,8 @@ const waterSimulationMaterial = new THREE.ShaderMaterial({
         // Sums to zero, so a push moves water without adding any.
         velocity += impulse.w * (1.0 - q) * exp(-q);
       }
-      velocity *= 0.96;
+      // Sets how far a ring travels: it is down to a third after two seconds.
+      velocity *= 0.985;
       height += velocity;
       height *= 0.998;
 

@@ -20,6 +20,10 @@ export const debugSettings = {
   // 1 = a hard wall). Some reflection lets ripples cross and
   // interfere near the rim instead of dying there.
   wallReflectance: 0.4,
+  // How hard a collision or strike pushes the water, and how hard a fast bowl
+  // pushes it along its way.
+  rippleStrength: 1.6,
+  wakeStrength: 0.02,
 };
 
 export const simulationSettings = {

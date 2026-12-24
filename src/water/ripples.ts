@@ -1,4 +1,4 @@
-import { maxDragWorldSpeed, velocityWorldScale } from "../config";
+import { debugSettings, velocityWorldScale } from "../config";
 import { getWaterSurfaceRadius } from "../core/world";
 import type { BowlBody } from "../bowls/types";
 import { queueWaterImpulse } from "./simulation";
@@ -6,11 +6,12 @@ import { queueWaterImpulse } from "./simulation";
 // Every ripple is one push into the simulation: a collision, a strike, a bowl
 // surfacing. A harder push is mostly a wider one, so the water never splashes.
 export function addRipple(x: number, z: number, strength: number) {
-  const radius = 0.14 + strength * 0.40;
+  const radius = 0.22 + strength * 0.40;
   // A push against the wall would lose half of itself to it.
   const reach = getWaterSurfaceRadius() - radius;
   const inward = Math.min(1, reach / Math.max(Math.hypot(x, z), 0.001));
-  queueWaterImpulse(x * inward, z * inward, radius, (0.6 * strength) / (1 + strength * 4));
+  const push = (debugSettings.rippleStrength * strength) / (1 + strength * 2);
+  queueWaterImpulse(x * inward, z * inward, radius, push);
 }
 
 // Drifting bowls stay below this speed in every current, so only a thrown,
@@ -26,7 +27,9 @@ export function addWakes(bowls: BowlBody[]) {
       continue;
     }
 
-    const strength = (Math.min(speed, maxDragWorldSpeed) - wakeSpeedFloor) * 0.002;
+    // Levels off, so that a quick drag doesn't tear the water.
+    const excess = speed - wakeSpeedFloor;
+    const strength = (debugSettings.wakeStrength * excess) / (1 + excess);
     const reach = (radius * 0.7 * velocityWorldScale) / speed;
     const aheadX = velocity.x * reach;
     const aheadZ = velocity.y * reach;

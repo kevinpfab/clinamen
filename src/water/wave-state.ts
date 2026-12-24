@@ -10,10 +10,10 @@ import { jetFieldShader, jetFieldUniforms } from "./jet-field";
 import { waterUniforms } from "./uniforms";
 
 // The last two steps from water to light, at field resolution:
-//   surface = (height, energy), the simulation and the jets summed
+//   surface = height, the simulation and the jets summed
 //   derived = (slopeX, slopeZ, focus), what the water shader reads
 // Doing this per texel once is far cheaper than rebuilding it per pixel.
-const surfaceTarget = createFieldTarget("Basin water surface", THREE.RGFormat);
+const surfaceTarget = createFieldTarget("Basin water surface", THREE.RedFormat);
 const derivedTarget = createFieldTarget("Basin derived wave slope", THREE.RGBAFormat);
 waterUniforms.uWaveDerivedMap.value = derivedTarget.texture;
 
@@ -47,8 +47,7 @@ const surfaceMaterial = new THREE.ShaderMaterial({
       float ripples = texture2D(uHeightMap, vUv).r * mask;
       vec2 jets = jetField(p) * mask;
       float height = ripples * 0.360 + jets.r * 0.150 + jets.g * 0.004;
-      float energy = abs(ripples) * 12.0 + jets.g;
-      gl_FragColor = vec4(height, energy, 0.0, 1.0);
+      gl_FragColor = vec4(height, 0.0, 0.0, 1.0);
     }
   `,
 });
@@ -74,17 +73,21 @@ const derivedMaterial = new THREE.ShaderMaterial({
       float right = texture2D(uSurfaceMap, vUv + vec2(TEXEL, 0.0)).r;
       float down = texture2D(uSurfaceMap, vUv - vec2(0.0, TEXEL)).r;
       float up = texture2D(uSurfaceMap, vUv + vec2(0.0, TEXEL)).r;
-      vec2 center = texture2D(uSurfaceMap, vUv).rg;
+      float center = texture2D(uSurfaceMap, vUv).r;
       vec2 worldTexel = max(uSimWorld.zw * TEXEL, vec2(0.0001));
 
       vec2 slope = vec2(left - right, down - up) / (worldTexel * 2.0) * 1.62;
 
-      // Light gathers under a crest, where the surface curves downward
-      // (negative Laplacian of the height).
-      float laplacian = (left + right + down + up - center.r * 4.0)
+      // The water is a lens: light gathers under a crest, where the surface
+      // curves downward (negative Laplacian of the height), and thins out under
+      // a trough. This is the share gained or lost on the floor, a little more
+      // than the pool's depth gives, and it stops short of a burning line.
+      float laplacian = (left + right + down + up - center * 4.0)
         / (worldTexel.x * worldTexel.y);
-      float focus = max(-laplacian, 0.0) * 0.075;
-      focus = clamp(focus * (0.55 + clamp(center.g, 0.0, 1.2) * 0.45), 0.0, 1.4);
+      float bend = -laplacian * 0.25;
+      float focus = bend > 0.0
+        ? 2.0 * (1.0 - exp(-bend * 0.5))
+        : 1.0 / (1.0 - bend) - 1.0;
 
       gl_FragColor = vec4(slope, focus, 1.0);
     }

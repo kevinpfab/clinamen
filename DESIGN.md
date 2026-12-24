@@ -22,7 +22,7 @@ Create a full viewport Three.js experience: a clear blue pool in a sunlit white 
 - White porcelain bowls of varied diameters drift on the water surface.
 - Bowls bounce into one another and the basin bounds with gentle, damped movement.
 - Collisions emit quiet microtonal tones.
-- Collisions create subtle visible ripples in the water.
+- Collisions send clearly visible rings through the water; the sun draws them on the pool floor.
 - Larger bowls produce lower tones; smaller bowls produce higher tones.
 - Lighting, shadows, reflections, and subtle water ripples make the scene feel physical.
 - The camera opens in a composed overview and supports orbit and zoom.
@@ -37,7 +37,7 @@ Create a full viewport Three.js experience: a clear blue pool in a sunlit white 
 - Water: clear pool blue that comes from the tiles and from what the water absorbs, not from a painted tint.
 - Bowls: empty vessels of warm white porcelain under a clear, glossy glaze, 100 by default.
 - Motion: slow drift with strong damping. The water never pushes the bowls; their calm matters more than physical coupling.
-- Collisions: soft, with subtle ripples that expand and quickly fade.
+- Collisions: soft, with one round ripple that expands across a part of the pool and fades within a few seconds.
 - Sound: soft bells blended with singing-bowl tones, long decay, quiet reverb. Pitches come from 19-tone equal temperament; overtones follow bowl size.
 - Title: fully black, with light on one bowl only. It has no skip, and nothing drifts until the camera has settled.
 - Reduced motion: the camera cuts to the overview instead of traveling, and the bowls are already there.
@@ -49,5 +49,5 @@ Create a full viewport Three.js experience: a clear blue pool in a sunlit white 
 - Browser audio restrictions require a user gesture. The strikes that open the piece are that gesture.
 - Too many collision sounds can become busy. Add cooldowns, low gains, and a maximum simultaneous voice count.
 - Bowls can jitter if collision resolution is too stiff. Use damping, low speeds, and simple position correction.
-- The water can overpower the minimalist design. Keep ripple amplitude low.
+- The water can overpower the minimalist design. Ripples should be easy to see and still leave the pool calm with 100 bowls.
 - Light and shadow can disagree between separate shaders. Keep every surface asking the same room functions.

@@ -38,7 +38,7 @@ float sunUnderwater(vec2 entry) {
   float still = min(rippleA(entry).b, rippleB(entry).b);
   float threads = 0.40 + 0.98 * still / (1.0 + still * 0.22);
   float moving = texture2D(uWaveDerivedMap, waveUv(entry)).z;
-  return min(sunPastBowls(entry, 0.050 + SUN_SOFTNESS), sunPastRising(entry)) * (threads + moving * 0.55);
+  return min(sunPastBowls(entry, 0.050 + SUN_SOFTNESS), sunPastRising(entry)) * threads * (1.0 + moving);
 }
 
 float skyPastBowl(vec2 p) {
