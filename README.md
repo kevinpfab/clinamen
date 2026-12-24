@@ -12,8 +12,9 @@ scroll, pinch, or press plus and minus to move closer and farther.
 
     bun install
     bun run dev         # development server, with tuning controls and frame diagnostics
-    bun run build       # type-check and build into dist/
+    bun run lint        # oxlint and the type checker
     bun test
+    bun run build       # type-check and build into dist/
     bun run gen:assets  # make the icons and the share image
 
 In development, `?skipIntro` opens straight on the pool.

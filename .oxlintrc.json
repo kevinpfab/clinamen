@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error",
+    "perf": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    // The factories (createIntroSequence, createPointerController, …) keep their
+    // helpers inside the closure so that they read as part of the object.
+    "unicorn/consistent-function-scoping": "off",
+    // Their replacements are ES2023, newer than the build target.
+    "unicorn/no-array-reverse": "off",
+    "unicorn/no-array-sort": "off",
+    // Copying a small object reads better than changing it in place.
+    "oxc/no-map-spread": "off"
+  },
+  "ignorePatterns": ["dist"]
+}
