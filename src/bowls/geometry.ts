@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { bowlImpactRimInnerRadius, bowlLatheSegments } from "../config";
+import { bowlImpactFollowsWall, bowlImpactRimInnerRadius, bowlLatheSegments } from "../config";
 import { bowlDraft, getBowlHeight } from "./tuning";
 
 // Shared bowl profiles. The render path instances these unit-radius geometries
@@ -8,10 +8,10 @@ import { bowlDraft, getBowlHeight } from "./tuning";
 // Points down each wall of a bowl.
 const wallSteps = 10;
 
-// How far the hero's intro flare band curls over the outside of the rounded
+// How far a draped flare curls over the outside of the rounded
 // rim, as a fraction of bowl height (the lip's outer base sits at ~1.0). Just
 // below 1.0 wraps the rim's outer edge without running down the main bowl.
-const heroRimOuterDrape = 0.96;
+const rimOuterDrape = 0.96;
 
 function getBowlRimRoundness(radius: number) {
   return Math.max(0.018, radius * 0.030);
@@ -146,10 +146,10 @@ function offsetAlongNormals(points: THREE.Vector2[], margin: number) {
 // A high-resolution lathe band that traces the bowl's actual rounded rim: up
 // the inner wall from the impulse inner radius, over the crowned lip, and down
 // to the pool-facing edge. Unlike the shared flat RingGeometry, this drapes the
-// hero's intro flare onto the true rim contour. Built at unit radius so the
-// resonance shader's radius math (which reads raw position.xz) stays in the
-// same 0..1 space as the instanced rim.
-export function createHeroBowlRimGeometry(segments: number) {
+// flare onto the true rim contour, for the hero and, on phones, for every bowl.
+// Built at unit radius so the resonance shader's radius math (which reads raw
+// position.xz) stays in the same 0..1 space as the flat ring.
+export function createDrapedRimGeometry(segments: number) {
   const profile = createBowlShellProfile(1);
   const { inner, outer } = profile;
 
@@ -170,7 +170,7 @@ export function createHeroBowlRimGeometry(segments: number) {
   // Curl the outer edge just over the outside of the rounded lip, down toward
   // the top of the outer wall but no further, so the flare drapes the rim and
   // not the main bowl body.
-  const outerCurlY = getBowlHeight(1) * heroRimOuterDrape;
+  const outerCurlY = getBowlHeight(1) * rimOuterDrape;
   const curlT = (outerCurlY - lipOuter.y) / (outerWall.y - lipOuter.y);
   const outerCurlX = THREE.MathUtils.lerp(lipOuter.x, outerWall.x, curlT);
 
@@ -215,6 +215,10 @@ export function createInstancedBowlShellGeometry(segments: number) {
 }
 
 export function createInstancedBowlRimGeometry() {
+  if (bowlImpactFollowsWall) {
+    return createDrapedRimGeometry(bowlLatheSegments);
+  }
+
   const geometry = new THREE.RingGeometry(bowlImpactRimInnerRadius, 1.0, bowlLatheSegments, 1);
   geometry.rotateX(-Math.PI / 2);
   return geometry;

@@ -49,7 +49,10 @@ export const bowlLatheSegments = 48;
 // than the faceted 48-gon the instanced field rims share.
 export const heroBowlRimSegments = 200;
 export const bowlImpactColorIntensity = isMobilePerformanceTarget ? 1.85 : 1.0;
-export const bowlImpactRimInnerRadius = isMobilePerformanceTarget ? 0.52 : 0.86;
+export const bowlImpactRimInnerRadius = 0.86;
+// On phones the flare also runs down the inside of the wall, to be big enough to
+// see.
+export const bowlImpactFollowsWall = isMobilePerformanceTarget;
 export const bowlImpactInwardReachScale = isMobilePerformanceTarget ? 4.25 : 1.0;
 export const bowlImpactAnimationSpeed = isMobilePerformanceTarget ? 2.35 : 1.0;
 

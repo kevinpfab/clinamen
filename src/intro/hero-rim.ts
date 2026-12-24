@@ -1,17 +1,16 @@
 import * as THREE from "three";
-import { createHeroBowlRimGeometry, getBowlRimY } from "../bowls/geometry";
+import { createDrapedRimGeometry, getBowlRimY } from "../bowls/geometry";
 import { createBowlHeroResonanceMaterial } from "../bowls/materials";
 import type { BowlBody } from "../bowls/types";
 import { heroBowlRimSegments } from "../config";
 import { scene } from "../core/stage";
 
-// The hero's impulse flare gets its own high-resolution rim for the intro
-// close-up: a lathe that hugs the bowl's rounded lip in 3D rather than the
-// faceted flat disc the instanced field rims share. Disposing of it returns
-// the hero to the instanced field.
+// The hero's impulse flare gets its own rim for the intro close-up, finer than
+// the one the instanced field shares: a lathe that hugs the bowl's rounded lip.
+// Disposing of it returns the hero to the instanced field.
 export function createHeroRim(hero: BowlBody) {
   const rim = new THREE.Mesh(
-    createHeroBowlRimGeometry(heroBowlRimSegments),
+    createDrapedRimGeometry(heroBowlRimSegments),
     createBowlHeroResonanceMaterial(),
   );
   rim.frustumCulled = false;

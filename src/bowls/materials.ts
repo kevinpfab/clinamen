@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {
   bowlImpactColorIntensity,
+  bowlImpactFollowsWall,
   bowlImpactInwardReachScale,
   bowlImpactRimInnerRadius,
 } from "../config";
@@ -66,6 +67,16 @@ totalEmissiveRadiance += bowlPulseColor * bowlPulseEnvelope * (${bowlPulseEmissi
   shader.fragmentShader = fragment;
 }
 
+// How far below the rim a point of the flare counts as being. The flat flare lies
+// level with it.
+const rimWallDepth = bowlImpactFollowsWall ? "max(-position.y, 0.0)" : "0.0";
+
+// A band draped over the rim curls past r = 1 onto the lip's outer face; fade
+// further out so that face lights and tapers softly rather than being clipped at
+// the pool line. A flat one ends at r = 1.
+const drapedOuterFeather = new THREE.Vector2(0.996, 1.018);
+const flatOuterFeather = new THREE.Vector2(0.992, 1.0);
+
 // The rim-flare fragment is shared: the instanced field rims feed it per-bowl
 // state through attributes, the hero's intro rim feeds it through uniforms, but
 // the flare itself renders identically.
@@ -76,6 +87,7 @@ const bowlResonanceFragmentShader = `
 
       varying vec2 vRadial;
       varying float vRadiusBand;
+      varying float vWallDepth;
       varying vec4 vRimPulse;
       varying vec2 vImpactDirection;
 
@@ -114,10 +126,11 @@ const bowlResonanceFragmentShader = `
         float circumferencePulse = leadingWave * 1.86 + traveledAfterglow * 0.94 + contactSpark * 1.82;
         float inwardProgress = smoothstep(0.0, 0.72, progress);
         float inwardReach = (mix(0.030, 0.105, inwardProgress) + pulseStrength * 0.012) * ${bowlImpactInwardReachScale.toFixed(3)};
-        float insideDistance = max(1.0 - vRadiusBand, 0.0);
+        float insideDistance = max(1.0 - vRadiusBand, 0.0) + vWallDepth;
         float rimCore = 1.0 - smoothstep(inwardReach * 0.62, inwardReach, insideDistance);
         float innerFeather = smoothstep(${bowlImpactRimInnerRadius.toFixed(3)}, ${bowlRimInnerFeatherEnd.toFixed(3)}, vRadiusBand);
         float outerFeather = 1.0 - smoothstep(uOuterFeather.x, uOuterFeather.y, vRadiusBand);
+        float wallFade = 1.0 - smoothstep(0.0, 0.34, vWallDepth);
         float shimmer = 0.92
           + sin(atan(vRadial.y, vRadial.x) * 10.0 + age * 8.2 + toneRatio * BASIN_PI) * 0.08;
 
@@ -135,7 +148,7 @@ const bowlResonanceFragmentShader = `
         vec3 color = mix(low, high, toneRatio);
         color += vec3(1.0) * clamp((leadingWave * 0.55 + contactSpark * 0.88 + traveledAfterglow * 0.22) * fade, 0.0, 0.46);
 
-        gl_FragColor = vec4(color, clamp(alpha, 0.0, 1.0));
+        gl_FragColor = vec4(color, clamp(alpha, 0.0, 1.0) * wallFade);
       }
     `;
 
@@ -151,9 +164,8 @@ const bowlResonanceMaterialSettings: THREE.ShaderMaterialParameters = {
 export function createBowlResonanceMaterial() {
   return new THREE.ShaderMaterial({
     ...bowlResonanceMaterialSettings,
-    // The flat field rims fade at the pool-facing edge, r = 1.
     uniforms: {
-      uOuterFeather: { value: new THREE.Vector2(0.992, 1.0) },
+      uOuterFeather: { value: bowlImpactFollowsWall ? drapedOuterFeather : flatOuterFeather },
     },
     vertexShader: `
       precision highp float;
@@ -163,6 +175,7 @@ export function createBowlResonanceMaterial() {
 
       varying vec2 vRadial;
       varying float vRadiusBand;
+      varying float vWallDepth;
       varying vec4 vRimPulse;
       varying vec2 vImpactDirection;
 
@@ -171,6 +184,7 @@ export function createBowlResonanceMaterial() {
         float radius = max(length(rim), 0.001);
         vRadial = rim / radius;
         vRadiusBand = radius;
+        vWallDepth = ${rimWallDepth};
         vRimPulse = aRimPulse;
         vImpactDirection = aRimImpactDirection;
         gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
@@ -188,10 +202,7 @@ export function createBowlHeroResonanceMaterial() {
     uniforms: {
       uRimPulse: { value: new THREE.Vector4(0, 1, 0, 0) },
       uRimImpactDirection: { value: new THREE.Vector2(1, 0) },
-      // The hero's 3D band curls past r = 1 over the rounded lip's outer face;
-      // fade further out so that face lights and tapers softly at the edge
-      // rather than being clipped at the pool line.
-      uOuterFeather: { value: new THREE.Vector2(0.996, 1.018) },
+      uOuterFeather: { value: drapedOuterFeather },
     },
     vertexShader: `
       precision highp float;
@@ -201,6 +212,7 @@ export function createBowlHeroResonanceMaterial() {
 
       varying vec2 vRadial;
       varying float vRadiusBand;
+      varying float vWallDepth;
       varying vec4 vRimPulse;
       varying vec2 vImpactDirection;
 
@@ -209,6 +221,7 @@ export function createBowlHeroResonanceMaterial() {
         float radius = max(length(rim), 0.001);
         vRadial = rim / radius;
         vRadiusBand = radius;
+        vWallDepth = ${rimWallDepth};
         vRimPulse = uRimPulse;
         vImpactDirection = uRimImpactDirection;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
