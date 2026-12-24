@@ -152,14 +152,19 @@ function setBowlSizeRange(minRadius: number, maxRadius: number) {
 }
 
 // The water always integrates fixed steps; slower devices catch up with extra
-// ones, because a longer step would change wave speed and damping.
+// ones, because a longer step would change wave speed and damping. Up to a step
+// more than a frame may run waits for the next frame, or the water would fall
+// behind the bowls whenever frames are uneven.
 function stepWaterSimulation(delta: number) {
   waterSimulationAccumulator = Math.min(
     waterSimulationAccumulator + delta,
-    waterSimulationStep * waterSimulationMaxSubsteps,
+    waterSimulationStep * (waterSimulationMaxSubsteps + 1),
   );
 
-  while (waterSimulationAccumulator >= waterSimulationStep) {
+  for (let step = 0; step < waterSimulationMaxSubsteps; step += 1) {
+    if (waterSimulationAccumulator < waterSimulationStep) {
+      return;
+    }
     updateWaterSimulation();
     waterSimulationAccumulator -= waterSimulationStep;
   }
