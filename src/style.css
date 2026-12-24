@@ -127,8 +127,9 @@ body.is-intro #app::after {
   opacity: 0;
 }
 
-/* Shown for no-JS visitors (<noscript>) or when the scene fails to start
-   (revealed by main.ts). A calm full-frame message over the pool black. */
+/* Shown for no-JS visitors (<noscript>), when the scene fails to start
+   (revealed by main.ts), or when it loses the graphics (revealed by app.ts).
+   A calm full-frame message over the pool black. */
 .basin-fallback {
   position: fixed;
   z-index: 6;

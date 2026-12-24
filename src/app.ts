@@ -26,6 +26,7 @@ import { disposeNoiseTexture } from "./water/noise-texture";
 import { BasinAudio } from "./audio/basin-audio";
 import { EventBus, type BasinEvents } from "./core/events";
 import { getMinPixelRatio, ResolutionGovernor } from "./core/resolution-governor";
+import { createContextWatch } from "./core/context-watch";
 import { createFrameDiagnostics } from "./core/frame-diagnostics";
 import { BowlSystem } from "./bowls/system";
 import { createPointerController, type PointerController } from "./input/pointer-controller";
@@ -49,6 +50,10 @@ let lastTickAt: number | null = null;
 let appliedDevicePixelRatio = 0;
 let lastAnimationFrameAt = performance.now();
 const resolutionGovernor = new ResolutionGovernor();
+const watchContext = createContextWatch(
+  renderer.getContext(),
+  document.getElementById("basin-graphics-lost")!,
+);
 const diagnostics = import.meta.env.DEV ? createFrameDiagnostics() : null;
 
 type Destroyable = {
@@ -190,6 +195,7 @@ function animate(now: DOMHighResTimeStamp) {
   diagnostics?.beginFrame(now, rafDelta);
 
   const delta = Math.min(tick(), 0.04);
+  watchContext(delta);
   waterUniforms.uTime.value = elapsed;
 
   pointerController?.update();
