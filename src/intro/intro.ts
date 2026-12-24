@@ -8,6 +8,7 @@ import { triggerBowlResonance } from "../bowls/resonance";
 import type { BowlBody } from "../bowls/types";
 import type { BowlSystem } from "../bowls/system";
 import { castPointer } from "../input/pointer-ray";
+import { getSurfaced } from "../room/rising";
 import { createDarkness } from "./darkness";
 import { logLerp, smootherstep } from "./easing";
 import { createHeroRim } from "./hero-rim";
@@ -249,7 +250,8 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
       }
 
       entry.bowl.emergence = smootherstep(riseProgress);
-      if (!entry.rippled && entry.bowl.emergence > 0.92) {
+      // Its rim sends out a ring as it breaks the surface.
+      if (!entry.rippled && getSurfaced(entry.bowl) > 0) {
         entry.rippled = true;
         const outward = new THREE.Vector2(entry.bowl.mesh.position.x, entry.bowl.mesh.position.z);
         deps.bus.emit("ripple", {
