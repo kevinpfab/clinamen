@@ -14,6 +14,8 @@ function roundTiming(value: number) {
 // Development-only: times the steps of each frame, shows them in the corner
 // counter, and logs the slow ones.
 export function createFrameDiagnostics() {
+  // The renderer would otherwise start counting again at every pass.
+  renderer.info.autoReset = false;
   const gpuTimer = createGpuFrameTimer(renderer);
   const counter = createFpsCounter();
   let steps: Record<string, number> = {};
@@ -78,6 +80,7 @@ export function createFrameDiagnostics() {
 
   return {
     beginFrame(now: DOMHighResTimeStamp, frameInterval: number) {
+      renderer.info.reset();
       frameAt = now;
       rafDelta = frameInterval;
       steps = {};
@@ -101,6 +104,7 @@ export function createFrameDiagnostics() {
     },
 
     dispose() {
+      renderer.info.autoReset = true;
       counter.destroy();
       gpuTimer.dispose();
     },
