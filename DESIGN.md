@@ -7,7 +7,7 @@
 - Bowls are instanced glazed porcelain, lit by the same sun and mirrored in the water. Every ripple is a push into one simulated height field; the wall jets are added from a formula.
 - A title sequence opens on one lit bowl in darkness. Three touches bring up the light, pull the camera back, and surface the other bowls.
 - Default production density is 100 bowls, with public controls for 10, 50, and 100 bowls plus current pattern selection.
-- Interaction includes camera orbit and zoom by pointer, touch, and keyboard, bowl dragging, and velocity-aware release wakes.
+- Interaction includes camera orbit and zoom by pointer, touch, and keyboard, and bowl dragging. A bowl that is dragged or thrown leaves a wake; drifting bowls leave none.
 - Audio starts with the first touch. Frame/GPU diagnostics and the tuning panel exist only in development builds.
 - Runtime ownership is organized around a composition root plus bowl, physics, input, intro, water, room, UI, and audio modules with explicit disposal paths.
 
@@ -27,7 +27,7 @@ Create a full viewport Three.js experience: a clear blue pool in a sunlit white 
 - Lighting, shadows, reflections, and subtle water ripples make the scene feel physical.
 - The camera opens in a composed overview and supports orbit and zoom.
 - The pool is circular and lined with pale blue tiles, set into an oak floor.
-- Bowls can be directly dragged; release velocity feeds back into bowl motion and water wakes.
+- Bowls can be directly dragged; release velocity feeds back into bowl motion, and the wake follows the bowl's real speed.
 
 ## Creative Decisions
 

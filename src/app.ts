@@ -20,7 +20,7 @@ import { createFlowShapeControl } from "./ui/flow-shape-control";
 import { createIntroSequence, type IntroSequence } from "./intro/intro";
 import { createLighting } from "./core/lighting";
 import { createRoom } from "./room/room";
-import { addRipple } from "./water/ripples";
+import { addRipple, addWakes } from "./water/ripples";
 import { disposeWaveState, updateWaveState } from "./water/wave-state";
 import { disposeNoiseTexture } from "./water/noise-texture";
 import { BasinAudio } from "./audio/basin-audio";
@@ -159,6 +159,7 @@ function stepWaterSimulation(delta: number) {
     if (waterSimulationAccumulator < waterSimulationStep) {
       return;
     }
+    addWakes(bowlSystem.bowls);
     updateWaterSimulation();
     waterSimulationAccumulator -= waterSimulationStep;
   }

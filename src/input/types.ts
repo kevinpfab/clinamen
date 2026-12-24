@@ -9,8 +9,6 @@ export type DragState = {
   // center is from there.
   grabHeight: number;
   offset: THREE.Vector2;
-  lastRippleAt: number;
-  lastRipplePoint: THREE.Vector2;
   motion: DragMotion;
 };
 

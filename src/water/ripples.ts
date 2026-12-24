@@ -1,12 +1,10 @@
-import * as THREE from "three";
 import { maxDragWorldSpeed, velocityWorldScale } from "../config";
 import { getWaterSurfaceRadius } from "../core/world";
-import type { DragState } from "../input/types";
+import type { BowlBody } from "../bowls/types";
 import { queueWaterImpulse } from "./simulation";
 
 // Every ripple is one push into the simulation: a collision, a strike, a bowl
-// surfacing, a step of a drag. A harder push is mostly a wider one, so the water
-// never splashes.
+// surfacing. A harder push is mostly a wider one, so the water never splashes.
 export function addRipple(x: number, z: number, strength: number) {
   const radius = 0.14 + strength * 0.40;
   // A push against the wall would lose half of itself to it.
@@ -15,30 +13,25 @@ export function addRipple(x: number, z: number, strength: number) {
   queueWaterImpulse(x * inward, z * inward, radius, (0.6 * strength) / (1 + strength * 4));
 }
 
-// Behind a dragged or released bowl, where it leaves the water.
-export function addDragRipple({ bowl }: DragState) {
-  const speed = bowl.velocity.length() * velocityWorldScale;
-  if (speed < 0.14) {
-    return;
+// Drifting bowls stay below this speed in every current, so only a thrown,
+// dragged, or hard-hit bowl leaves a wake.
+const wakeSpeedFloor = 0.6;
+
+// Pushes the water up ahead of each fast bowl and down behind it. Call before
+// every step of the simulation.
+export function addWakes(bowls: BowlBody[]) {
+  for (const { mesh, radius, velocity, emergence } of bowls) {
+    const speed = velocity.length() * velocityWorldScale;
+    if (speed <= wakeSpeedFloor || emergence < 1) {
+      continue;
+    }
+
+    const strength = (Math.min(speed, maxDragWorldSpeed) - wakeSpeedFloor) * 0.002;
+    const reach = (radius * 0.7 * velocityWorldScale) / speed;
+    const aheadX = velocity.x * reach;
+    const aheadZ = velocity.y * reach;
+    const { x, z } = mesh.position;
+    queueWaterImpulse(x + aheadX, z + aheadZ, radius * 0.6, strength);
+    queueWaterImpulse(x - aheadX, z - aheadZ, radius * 0.6, -strength);
   }
-
-  const setback = (bowl.radius * velocityWorldScale) / speed;
-  addRipple(
-    bowl.mesh.position.x - bowl.velocity.x * setback,
-    bowl.mesh.position.z - bowl.velocity.y * setback,
-    0.03 + 0.06 * Math.min(speed / maxDragWorldSpeed, 1),
-  );
-}
-
-export function updateDragRipples(state: DragState, time: number) {
-  const { bowl, lastRipplePoint, lastRippleAt } = state;
-  const { x, z } = bowl.mesh.position;
-  const moved = Math.hypot(x - lastRipplePoint.x, z - lastRipplePoint.y);
-  if (moved < bowl.radius * 0.5 || time - lastRippleAt < 0.075) {
-    return;
-  }
-
-  addDragRipple(state);
-  lastRipplePoint.set(x, z);
-  state.lastRippleAt = time;
 }

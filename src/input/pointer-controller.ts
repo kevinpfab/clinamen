@@ -13,7 +13,6 @@ import { DragMotion } from "./drag-motion";
 import { moveCamera } from "./orbit";
 import type { CameraOrbitDragState, DragState } from "./types";
 import { castPointer } from "./pointer-ray";
-import { addDragRipple, updateDragRipples } from "../water/ripples";
 
 type PointerControllerDeps = {
   bowlSystem: BowlSystem;
@@ -50,7 +49,6 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     state.bowl.mesh.position.z = target.y;
     state.motion.moveTo(target, time);
     state.bowl.velocity.copy(state.motion.getVelocity(time));
-    updateDragRipples(state, time);
   }
 
   function releasePointer(pointerId: number) {
@@ -211,8 +209,6 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
       pointerId: event.pointerId,
       grabHeight: height,
       offset: bowlPoint.clone().sub(point),
-      lastRippleAt: time,
-      lastRipplePoint: bowlPoint,
       motion: new DragMotion(bowlPoint, time),
     };
     bowl.velocity.set(0, 0);
@@ -261,7 +257,6 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     dragState.motion.moveTo(releaseTarget, releaseTime);
     releasedBowl.velocity.copy(dragState.motion.getVelocity(releaseTime));
     deps.bowlSystem.addMomentum(releasedBowl, releasedBowl.velocity.length() * 4.2);
-    addDragRipple(dragState);
     releasedBowl.angularVelocity += THREE.MathUtils.clamp(
       releasedBowl.velocity.length() * 0.18,
       0,
