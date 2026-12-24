@@ -4,6 +4,9 @@ import type { BowlBody } from "../bowls/types";
 export type DragState = {
   bowl: BowlBody;
   pointerId: number;
+  // How far above the water the pointer holds the bowl, and where the bowl's
+  // center is from there.
+  grabHeight: number;
   offset: THREE.Vector2;
   lastRippleAt: number;
   lastRipplePoint: THREE.Vector2;

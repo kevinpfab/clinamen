@@ -12,11 +12,12 @@ import {
 } from "../config";
 import { renderer } from "../core/stage";
 import { cameraOrbit } from "../core/camera-controls";
+import { getPointAtHeight } from "../core/math";
 import type { BowlSystem } from "../bowls/system";
 import type { BowlBody } from "../bowls/types";
 import { moveCamera } from "./orbit";
 import type { CameraOrbitDragState, DragState } from "./types";
-import { getPointerWaterPoint } from "./water-point";
+import { castPointer } from "./pointer-ray";
 import {
   emitDragReleaseRipple,
   updateDragWaterInteraction,
@@ -261,25 +262,23 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
       }
     }
 
-    const point = getPointerWaterPoint(event);
+    const raycaster = castPointer(event);
+    const grab = deps.bowlSystem.findAtPointer(raycaster);
+    const point = grab && getPointAtHeight(raycaster.ray, grab.height);
     if (!point) {
-      startCameraOrbitDrag(event);
-      return;
-    }
-
-    const bowl = deps.bowlSystem.findAtPoint(point);
-    if (!bowl) {
       startCameraOrbitDrag(event);
       return;
     }
 
     event.preventDefault();
     renderer.domElement.setPointerCapture(event.pointerId);
+    const { bowl, height } = grab;
     const bowlPoint = new THREE.Vector2(bowl.mesh.position.x, bowl.mesh.position.z);
     const time = performance.now() / 1000;
     dragState = {
       bowl,
       pointerId: event.pointerId,
+      grabHeight: height,
       offset: bowlPoint.sub(point),
       lastRippleAt: time,
       lastRipplePoint: new THREE.Vector2(bowl.mesh.position.x, bowl.mesh.position.z),
@@ -303,7 +302,7 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
     }
 
     if (dragState && dragState.pointerId === event.pointerId) {
-      const point = getPointerWaterPoint(event);
+      const point = getPointAtHeight(castPointer(event).ray, dragState.grabHeight);
       if (!point) {
         return;
       }
@@ -323,7 +322,7 @@ export function createPointerController(deps: PointerControllerDeps): PointerCon
 
     const releasedBowl = dragState.bowl;
     const releaseTime = performance.now() / 1000;
-    const releasePoint = getPointerWaterPoint(event);
+    const releasePoint = getPointAtHeight(castPointer(event).ray, dragState.grabHeight);
     const releaseTarget = releasePoint
       ? deps.bowlSystem.clampPointToBounds(releasedBowl, releasePoint.add(dragState.offset))
       : new THREE.Vector2(releasedBowl.mesh.position.x, releasedBowl.mesh.position.z);

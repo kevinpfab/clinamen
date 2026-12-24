@@ -8,7 +8,7 @@ import {
   velocityWorldScale,
 } from "../config";
 import { EventBus, type BasinEvents } from "../core/events";
-import { pseudoRandom } from "../core/math";
+import { getPointAtHeight, pseudoRandom } from "../core/math";
 import { scene } from "../core/stage";
 import { getWaterSurfaceRadius } from "../core/world";
 import {
@@ -177,7 +177,22 @@ export class BowlSystem {
     this.bowlInstances?.compilePorcelain();
   }
 
-  findAtPoint(point: THREE.Vector2) {
+  // The bowl under a pointer, and the height at which the pointer holds it: the
+  // porcelain it is on, or else the bowl floating nearest to where it meets the
+  // water, which is kinder to fingers.
+  findAtPointer(raycaster: THREE.Raycaster) {
+    const hit = this.bowlInstances?.raycast(raycaster);
+    const seenBowl = this.bowlsInternal[hit?.instanceId ?? -1];
+    if (hit && hit.point.y > 0 && seenBowl?.emergence === 1) {
+      return { bowl: seenBowl, height: hit.point.y };
+    }
+
+    const point = getPointAtHeight(raycaster.ray, 0);
+    const bowl = point && this.findNearest(point);
+    return bowl ? { bowl, height: 0 } : null;
+  }
+
+  private findNearest(point: THREE.Vector2) {
     let selectedBowl: BowlBody | null = null;
     let selectedDistance = Number.POSITIVE_INFINITY;
 

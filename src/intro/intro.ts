@@ -1,13 +1,13 @@
 import * as THREE from "three";
 import { camera, cameraTarget, getWindowAspect, renderer } from "../core/stage";
 import { cameraOrbit, frameCamera, getOverviewPose } from "../core/camera-controls";
-import { pseudoRandom } from "../core/math";
+import { getPointAtHeight, pseudoRandom } from "../core/math";
 import type { LightingSystem } from "../core/lighting";
 import { getBowlPlaneY } from "../bowls/tuning";
 import { triggerBowlResonance } from "../bowls/resonance";
 import type { BowlBody } from "../bowls/types";
 import type { BowlSystem } from "../bowls/system";
-import { getPointerWaterPoint } from "../input/water-point";
+import { castPointer } from "../input/pointer-ray";
 import { createDarkness } from "./darkness";
 import { logLerp, smootherstep } from "./easing";
 import { createHeroRim } from "./hero-rim";
@@ -195,14 +195,16 @@ export function createIntroSequence(deps: IntroSequenceDeps): IntroSequence {
       return;
     }
 
-    const offset = getPointerWaterPoint(event);
+    const raycaster = castPointer(event);
+    const onHero = deps.bowlSystem.findAtPointer(raycaster)?.bowl === hero;
+    const offset = getPointAtHeight(raycaster.ray, 0);
     if (!offset) {
       return;
     }
 
     offset.x -= hero.mesh.position.x;
     offset.y -= hero.mesh.position.z;
-    if (offset.length() > Math.max(hero.radius * 2.4, 1.15)) {
+    if (!onHero && offset.length() > Math.max(hero.radius * 2.4, 1.15)) {
       return;
     }
 

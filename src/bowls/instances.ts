@@ -143,6 +143,13 @@ export class BowlInstanceRenderer {
     }
   }
 
+  // Where a ray first meets the porcelain as it was last drawn.
+  raycast(raycaster: THREE.Raycaster) {
+    // three measures the instances once and never again, but bowls move.
+    this.shells.computeBoundingSphere();
+    return raycaster.intersectObject(this.shells)[0];
+  }
+
   // Builds the porcelain's program for the lights the scene has right now.
   compilePorcelain() {
     renderer.compile(this.shells, camera, scene);
