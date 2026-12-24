@@ -96,6 +96,10 @@ function updateWorldSize() {
   frameCamera(aspect);
   updateFlowJetState();
   const waterSurfaceRadius = getWaterSurfaceRadius();
+  // The height field spans the pool, so a new size would stretch its waves.
+  if (waterSurfaceRadius !== waterUniforms.uPoolData.value.z) {
+    clearWaterState();
+  }
   waterUniforms.uSimWorld.value.set(
     -waterSurfaceRadius,
     -waterSurfaceRadius,
