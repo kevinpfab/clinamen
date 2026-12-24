@@ -11,6 +11,10 @@ type DebugPanelDeps = {
   setImpactMomentumFloor: (value: number) => void;
   getWallReflectance: () => number;
   setWallReflectance: (value: number) => void;
+  getRippleStrength: () => number;
+  setRippleStrength: (value: number) => void;
+  getWakeStrength: () => number;
+  setWakeStrength: (value: number) => void;
   getBowlCount: () => number;
   setBowlCount: (value: number) => void;
   getMinRadius: () => number;
@@ -127,6 +131,30 @@ export function createDebugPanel(deps: DebugPanelDeps) {
     },
   });
 
+  const rippleSlider = createDebugSlider({
+    label: "Ripple strength",
+    min: 0,
+    max: 4,
+    step: 0.1,
+    value: deps.getRippleStrength(),
+    format: (value) => value.toFixed(1),
+    onInput: (value) => {
+      deps.setRippleStrength(value);
+    },
+  });
+
+  const wakeSlider = createDebugSlider({
+    label: "Wake strength",
+    min: 0,
+    max: 0.06,
+    step: 0.001,
+    value: deps.getWakeStrength(),
+    format: (value) => value.toFixed(3),
+    onInput: (value) => {
+      deps.setWakeStrength(value);
+    },
+  });
+
   const countSlider = createDebugSlider({
     label: "Bowls",
     min: 3,
@@ -205,6 +233,8 @@ export function createDebugPanel(deps: DebugPanelDeps) {
     toneSlider.element,
     impactFloorSlider.element,
     wallReflectanceSlider.element,
+    rippleSlider.element,
+    wakeSlider.element,
     countSlider.element,
     minSizeSlider.element,
     maxSizeSlider.element,

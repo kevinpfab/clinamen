@@ -390,6 +390,14 @@ if (import.meta.env.DEV) {
       setWallReflectance: (value) => {
         debugSettings.wallReflectance = value;
       },
+      getRippleStrength: () => debugSettings.rippleStrength,
+      setRippleStrength: (value) => {
+        debugSettings.rippleStrength = value;
+      },
+      getWakeStrength: () => debugSettings.wakeStrength,
+      setWakeStrength: (value) => {
+        debugSettings.wakeStrength = value;
+      },
       getBowlCount: () => simulationSettings.bowlCount,
       setBowlCount,
       getMinRadius: () => simulationSettings.minRadius,
